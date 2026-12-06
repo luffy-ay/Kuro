@@ -1,5 +1,7 @@
 package com.spyou.watch_app
 
+import com.sol.kuro.R
+
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater

@@ -1,5 +1,7 @@
 package com.spyou.watch_app
 
+import com.sol.kuro.R
+
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context

@@ -335,6 +335,11 @@ final settingsLeaves = <SettingsLeaf>[
   ),
   SettingsLeaf(
     LeafParent.reader,
+    (l) => l.paperPageTurn,
+    keywords: 'manga novel page curl flip',
+  ),
+  SettingsLeaf(
+    LeafParent.reader,
     (l) => l.preloadPages,
     keywords: 'ahead buffer manga',
   ),

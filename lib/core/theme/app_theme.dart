@@ -5,9 +5,13 @@ import 'app_text.dart';
 ThemeData buildAppTheme() {
   final scheme = ColorScheme.dark(
     surface: AppColors.bg,
-    primary: AppColors.textPrimary, // white primary actions
-    secondary: AppColors.accent,
-    onPrimary: Colors.black,
+    onSurface: AppColors.textPrimary,
+    primary: AppColors.accent,
+    onPrimary: AppColors.textPrimary,
+    secondary: AppColors.glassHighlight,
+    onSecondary: AppColors.bg,
+    outline: AppColors.textTertiary,
+    outlineVariant: AppColors.hairline,
   );
   return ThemeData(
     useMaterial3: true,

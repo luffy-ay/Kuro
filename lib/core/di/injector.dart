@@ -64,6 +64,8 @@ import '../playback/title_prefs.dart';
 import '../playback/watch_history.dart';
 import '../provider/cf_clearance_store.dart';
 import '../provider/cloudstream_provider.dart';
+import '../provider/default_sources_seeder.dart';
+import '../provider/ecosystem_sources_seeder.dart';
 import '../provider/provider_downloader.dart';
 import '../provider/provider_manager.dart';
 import '../share/open_link_service.dart';
@@ -1259,6 +1261,49 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         : StreamKind.anime;
     sl<HomeCubit>().rememberStreamKindRows(streamKind, rows);
   };
+
+  // Auto-seeds curated Zangetsu JS providers on first launch off the splash
+  // critical path so users can stream out of the box.
+  sl.registerSingleton<DefaultSourcesSeeder>(
+    DefaultSourcesSeeder(
+      repos: repos,
+      registry: registry,
+      prefsBox: Hive.box(ActiveSourceCubit.boxName),
+      profiles: profileSources,
+      defaultSourceIds: kDefaultZangetsuSourceIds,
+      includeNsfw: () =>
+          sl.isRegistered<PlaybackPrefs>() && sl<PlaybackPrefs>().nsfwSources,
+      onSeeded: () {
+        if (sl.isRegistered<ActiveSourceCubit>()) {
+          sl<ActiveSourceCubit>().reapplySaved(
+            (id) => manager.installedIds.contains(id),
+          );
+        }
+        if (sl.isRegistered<ContentModeCubit>()) {
+          sl<ContentModeCubit>().ensureSourceForMode();
+        }
+      },
+    ),
+  );
+
+  // Auto-seeds curated Mangayomi, LNReader, and Stremio sources on first
+  // launch off the splash critical path.
+  sl.registerSingleton<EcosystemSourcesSeeder>(
+    EcosystemSourcesSeeder(
+      mangayomi: mangayomiManager,
+      lnreader: lnrManager,
+      stremio: stremioManager,
+      prefsBox: Hive.box(ActiveSourceCubit.boxName),
+      profiles: profileSources,
+      includeNsfw: () =>
+          sl.isRegistered<PlaybackPrefs>() && sl<PlaybackPrefs>().nsfwSources,
+      onSeeded: () {
+        if (sl.isRegistered<ContentModeCubit>()) {
+          sl<ContentModeCubit>().ensureSourceForMode();
+        }
+      },
+    ),
+  );
 
   // Guarded CloudStream boot step — load the installed .cs3 plugins OFF the
   // splash path (see the note where csManager is registered) so startup is

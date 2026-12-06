@@ -1,5 +1,7 @@
 package com.spyou.watch_app
 
+import com.sol.kuro.R
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color

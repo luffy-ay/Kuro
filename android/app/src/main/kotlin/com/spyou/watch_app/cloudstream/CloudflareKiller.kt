@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream3.network
 
+import com.sol.kuro.R
+
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper

@@ -705,11 +705,21 @@ class _LiquidNavDock extends StatelessWidget {
       glassTint,
       extraBlur: glassBlurEnabled,
       glassVisibility: glassVisibility,
+      effectStrength: ThemeController.glassIntensity,
     );
+    final glassIntensity = ThemeController.glassIntensity;
     final menuGlass =
-        liquidNavGlassSettings(glassTint, extraBlur: glassBlurEnabled).copyWith(
-          glassColor: AppColors.settingsCard.withValues(alpha: 0.84),
-          blur: 8,
+        liquidNavGlassSettings(
+          glassTint,
+          extraBlur: glassBlurEnabled,
+          effectStrength: glassIntensity,
+        ).copyWith(
+          glassColor: Color.lerp(
+            AppColors.settingsCard,
+            AppColors.settingsCard.withValues(alpha: 0.84),
+            glassIntensity,
+          )!,
+          blur: 8 * glassIntensity,
         );
     final glassTabs = [
       for (final tab in tabs)

@@ -1,5 +1,7 @@
 package com.spyou.watch_app;
 
+import com.sol.kuro.R;
+
 import android.Manifest;
 import android.app.*;
 import android.bluetooth.*;

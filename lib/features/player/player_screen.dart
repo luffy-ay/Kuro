@@ -5359,7 +5359,7 @@ class _ScreenRemotePlayer implements TvRemotePlayer {
     return {
       'active': true,
       'playerForeground': ModalRoute.of(s.context)?.isCurrent == true,
-      'title': s.widget.showTitle ?? 'Zangetsu',
+      'title': s.widget.showTitle ?? 'Kuro',
       'episodeLabel': index >= 0 && index < episodes.length
           ? episodes[index]
           : '',

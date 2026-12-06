@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:hive/hive.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -47,6 +48,8 @@ import 'home_rows_screen.dart';
 import 'nav_tabs_screen.dart';
 import 'reader_settings_screen.dart';
 import 'torrent_settings_screen.dart';
+import '../../core/provider/default_sources_seeder.dart';
+import '../../core/provider/ecosystem_sources_seeder.dart';
 import '../../core/provider/provider_downloader.dart';
 import '../../core/provider/provider_registry.dart';
 import '../../core/state/active_source_cubit.dart';
@@ -114,6 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // Opt-in in-app DNS-over-HTTPS for CloudStream sources (Android-only). Loaded
   // from native on open; CsDns.off (default) until then.
   int _dnsChoice = CsDns.off;
+  bool _installingAllDefaultSources = false;
 
   final TextEditingController _searchCtrl = TextEditingController();
   // Search text + which section's sub-page is open. Held in a Cubit so the
@@ -165,6 +169,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   ProviderRegistry get _registry => sl<ProviderRegistry>();
+
+  bool get _installAllDefaultSources =>
+      Hive.isBoxOpen(ActiveSourceCubit.boxName) &&
+      Hive.box(ActiveSourceCubit.boxName)
+              .get(DefaultSourcesSeeder.installAllPrefKey) ==
+          true;
+
+  Future<void> _setInstallAllDefaultSources(bool value) async {
+    if (!Hive.isBoxOpen(ActiveSourceCubit.boxName)) return;
+    await Hive.box(
+      ActiveSourceCubit.boxName,
+    ).put(DefaultSourcesSeeder.installAllPrefKey, value);
+    if (mounted) setState(() {});
+    if (!value || _installingAllDefaultSources) return;
+
+    setState(() => _installingAllDefaultSources = true);
+    var anyChanged = false;
+    try {
+      final results = await Future.wait<bool>([
+        if (sl.isRegistered<DefaultSourcesSeeder>())
+          sl<DefaultSourcesSeeder>().seedIfNeeded(
+            force: true,
+            installAll: true,
+          ),
+        if (sl.isRegistered<EcosystemSourcesSeeder>())
+          sl<EcosystemSourcesSeeder>().seedIfNeeded(
+            force: true,
+            installAll: true,
+          ),
+      ]);
+      anyChanged = results.any((changed) => changed);
+    } finally {
+      if (mounted) {
+        setState(() => _installingAllDefaultSources = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              anyChanged
+                  ? 'All default repository sources installed'
+                  : 'Default repository sources are up to date',
+            ),
+          ),
+        );
+      }
+    }
+  }
 
   Future<void> _push(Widget screen) => _pushBuilder((_) => screen);
 
@@ -943,6 +993,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
       keywords: 'source health test working dead status check',
       onTap: () => _push(const SourceHealthScreen()),
     ),
+    if (sl.isRegistered<DefaultSourcesSeeder>() ||
+        sl.isRegistered<EcosystemSourcesSeeder>())
+      _SettingsEntry(
+        section: SettingsSection.sources,
+        icon: Icons.library_add_check_outlined,
+        title: 'Install all default sources',
+        subtitle: _installingAllDefaultSources
+            ? 'Installing sources from default repositories…'
+            : 'Install every non-NSFW source from default repos instead of starter picks only',
+        keywords:
+            'install all default sources starter pack repos zangetsu mangayomi lnreader',
+        trailing: _installingAllDefaultSources
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Switch.adaptive(
+                value: _installAllDefaultSources,
+                activeThumbColor: AppColors.accent,
+                onChanged: _setInstallAllDefaultSources,
+              ),
+      ),
     if (Platform.isAndroid) ...[
       _SettingsEntry(
         section: SettingsSection.sources,
@@ -1043,10 +1116,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       group: 'Look',
       icon: Icons.palette_outlined,
       title: 'Theme & colour',
-      subtitle: 'Accent colour, dark mode and font',
+      subtitle: 'Accent, background, liquid glass and app font',
       keywords:
           'appearance accent colour color theme highlight personalise '
-          'dark amoled black font type animation motion',
+          'dark amoled black font typography type animation motion '
+          'liquid glass transparency blur intensity',
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

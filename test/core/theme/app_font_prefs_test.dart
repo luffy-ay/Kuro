@@ -9,6 +9,9 @@ import 'package:watch_app/core/theme/app_text.dart';
 void main() {
   late Directory dir;
 
+  Future<String> readPubspec() async =>
+      (await File('pubspec.yaml').readAsString()).replaceAll('\r\n', '\n');
+
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('app_font_prefs');
     Hive.init(dir.path);
@@ -75,7 +78,7 @@ void main() {
     // pubspec is the contract for these: claiming bundled without declaring it
     // means no download is attempted AND Flutter has no such family, so it
     // silently draws the platform default.
-    final pubspec = await File('pubspec.yaml').readAsString();
+    final pubspec = await readPubspec();
     for (final f in AppFontPrefs.fonts.where((f) => f.bundled)) {
       expect(
         pubspec.contains('- family: ${f.family}\n'),
@@ -102,7 +105,7 @@ void main() {
   test(
     'a downloadable font is NOT bundled, or it costs install size',
     () async {
-      final pubspec = await File('pubspec.yaml').readAsString();
+      final pubspec = await readPubspec();
       // System is neither bundled nor downloaded — it is the platform font.
       final fetchable = AppFontPrefs.fonts.where(
         (f) => !f.bundled && !AppFontPrefs.isSystem(f.family),

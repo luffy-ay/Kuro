@@ -34,6 +34,7 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
   /// Android 12+ only. Resolved once; the row stays hidden everywhere else
   /// rather than showing a switch that couldn't do anything.
   bool _wallpaperSupported = false;
+  late double _glassIntensity = ThemeController.glassIntensity;
 
   @override
   void initState() {
@@ -510,6 +511,62 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 value: ThemeController.titleLogo,
                 onChanged: ThemeController.setTitleLogo,
                 subtitleMaxLines: null,
+              ),
+            ],
+          ),
+
+          // ── Glass ────────────────────────────────────────────────────────
+          SettingsSectionLabel('Liquid glass'),
+          SettingsCard(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Glass intensity',
+                            style: AppText.body.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          _glassIntensity == 0
+                              ? 'Solid'
+                              : '${(_glassIntensity * 100).round()}%',
+                          style: AppText.caption,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Adjust transparency and blur on shared glass surfaces. '
+                      'Zero uses solid surfaces and disables blur.',
+                      style: AppText.caption.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Slider(
+                      key: const ValueKey('glass-intensity-slider'),
+                      value: _glassIntensity,
+                      divisions: 20,
+                      label: _glassIntensity == 0
+                          ? 'Solid'
+                          : '${(_glassIntensity * 100).round()}%',
+                      semanticFormatterCallback: (value) => value == 0
+                          ? 'Solid surfaces'
+                          : '${(value * 100).round()}% glass intensity',
+                      activeColor: AppColors.accent,
+                      onChanged: (value) =>
+                          setState(() => _glassIntensity = value),
+                      onChangeEnd: ThemeController.setGlassIntensity,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

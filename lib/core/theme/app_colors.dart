@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
 abstract class AppColors {
-  /// The default near-black background.
-  static const Color defaultBg = Color(0xFF0B0B0F);
+  /// Ink-charcoal background, tuned for dark viewing without flattening glass.
+  static const Color defaultBg = Color(0xFF0C1016);
 
-  static const Color defaultSurface = Color(0xFF16161C);
-  static const Color defaultSurface2 = Color(0xFF20212A);
+  static const Color defaultSurface = Color(0xFF171E27);
+  static const Color defaultSurface2 = Color(0xFF232D39);
 
   /// Background + card surfaces. Runtime-mutable for the AMOLED (pure-black)
-  /// toggle: set by [ThemeController] at startup. Default to the original
-  /// values, so an untouched install looks exactly as before. AMOLED darkens
-  /// all three so the whole app reads near-black on OLED.
+  /// toggle: set by [ThemeController] at startup. Defaults to the Kuro palette;
+  /// AMOLED darkens all three so the whole app reads near-black on OLED.
   static Color bg = defaultBg;
   static Color surface = defaultSurface;
   static Color surface2 = defaultSurface2;
@@ -19,29 +18,29 @@ abstract class AppColors {
   /// so the card reads as a subtle dark container. Tune the 0.35 toward 0 for
   /// even darker (closer to the background) or toward 1 for lighter.
   static Color get settingsCard => Color.lerp(bg, surface, 0.5)!;
-  static const textPrimary = Color(0xFFFFFFFF);
-  static const textSecondary = Color(0xFFA7A7B2);
-  static const textTertiary = Color(0xFF6E6E78);
-  static const hairline = Color(0x14FFFFFF);
+  static const textPrimary = Color(0xFFF4F0E8);
+  static const textSecondary = Color(0xFFB6C0CC);
+  static const textTertiary = Color(0xFF83909F);
+  static const glassHighlight = Color(0xFFD4DDE7);
+  static const hairline = Color(0x2AD4DDE7);
 
-  /// The original coral-red signature — the default accent.
-  static const Color defaultAccent = Color(0xFFFF4D57);
+  /// Kuro's restrained vermilion signature — the default accent.
+  static const Color defaultAccent = Color(0xFFB83C2F);
 
   /// The app-wide accent. Runtime-mutable so it can be themed: set once at
   /// startup by [ThemeController] and updated when the user picks a new colour.
-  /// Defaults to [defaultAccent], so an untouched install looks exactly as
-  /// before. NOT `const` — the 24 former const call-sites were de-const'd.
+  /// Defaults to [defaultAccent]. NOT `const` — the 24 former const call-sites
+  /// were de-const'd.
   static Color accent = defaultAccent;
 
-  /// A ~15% tint of [accent] for chips/highlights. Derived so it always tracks
-  /// the chosen accent (was the const `0x26FF4D57`).
+  /// A ~15% tint of [accent] for chips/highlights.
   static Color get accentSoft => accent.withValues(alpha: 0.15);
 
-  /// Bottom-up scrim for art overlays (near-black -> transparent).
+  /// Bottom-up scrim for art overlays (ink -> transparent).
   static const scrim = LinearGradient(
     begin: Alignment.bottomCenter,
     end: Alignment.topCenter,
-    colors: [Color(0xF20B0B0F), Color(0x000B0B0F)],
+    colors: [Color(0xF20C1016), Color(0x000C1016)],
     stops: [0.0, 0.65],
   );
 }

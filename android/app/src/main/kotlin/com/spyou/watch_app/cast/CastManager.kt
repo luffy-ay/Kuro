@@ -2,7 +2,7 @@ package com.spyou.watch_app.cast
 
 import android.app.Activity
 import android.util.Log
-import com.spyou.watch_app.R
+import com.sol.kuro.R
 import androidx.mediarouter.app.MediaRouteChooserDialog
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter

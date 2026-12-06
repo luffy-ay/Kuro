@@ -201,7 +201,7 @@ class ModeFab extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           child: Icon(
             open ? Icons.add_rounded : icon,
-            color: Colors.black,
+            color: AppColors.textPrimary,
             size: 24,
           ),
         ),

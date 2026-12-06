@@ -32,6 +32,7 @@ import '../../core/models/media_detail.dart';
 import '../../core/models/media_item.dart';
 import '../../core/models/video_source.dart';
 import '../../core/models/provider_info.dart';
+import '../../core/brand/kuro_wordmark.dart';
 import '../../core/playback/my_list.dart';
 import '../../core/playback/playback_prefs.dart';
 import '../../core/playback/resume_store.dart';
@@ -922,32 +923,7 @@ class _HomeViewState extends State<_HomeView> {
           // capsule cannot share one row. Edge already stacked; the other
           // banner styles now stack too instead of overflowing.
           final splitHeader = constraints.maxWidth < 520;
-          final brand = edgeBanner
-              ? IconButton(
-                  tooltip: 'Zangetsu',
-                  onPressed: () => _openHomeCataloguePicker(),
-                  icon: Image.asset(
-                    'assets/icon/logo_mark.png',
-                    width: 36,
-                    height: 36,
-                    fit: BoxFit.contain,
-                  ),
-                )
-              : GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _openHomeCataloguePicker(),
-                  child: Padding(
-                    // Only the padding is new: 22px of artwork is under the
-                    // 48px minimum tap target, and vertical padding alone
-                    // cannot shift a left-aligned image.
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Image.asset(
-                      'assets/icon/wordmark.png',
-                      height: 22,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                );
+          final brand = KuroWordmark(onPressed: _openHomeCataloguePicker);
           final actions = [
             HomeDownloadsAction(edgeBanner: edgeBanner),
             _notificationBell(context, edgeBanner: edgeBanner),
@@ -1119,7 +1095,7 @@ class _HomeViewState extends State<_HomeView> {
       children: [
         DockIcon(
           DockGlyph.bell,
-          color: edgeBanner ? Colors.white : AppColors.textSecondary,
+          color: edgeBanner ? AppColors.textPrimary : AppColors.textSecondary,
           size: 22,
         ),
         if (Hive.isBoxOpen(AnnouncementStore.boxName) &&
@@ -1841,7 +1817,9 @@ class HomeDownloadsAction extends StatelessWidget {
           : IconButton(
               icon: DockIcon(
                 DockGlyph.download,
-                color: edgeBanner ? Colors.white : AppColors.textSecondary,
+                color: edgeBanner
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
                 size: 22,
               ),
               tooltip: context.l10n.downloads,
@@ -1882,7 +1860,9 @@ class HomeSearchAction extends StatelessWidget {
           : IconButton(
               icon: DockIcon(
                 DockGlyph.search,
-                color: edgeBanner ? Colors.white : AppColors.textSecondary,
+                color: edgeBanner
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
                 size: 22,
               ),
               tooltip: context.l10n.search,

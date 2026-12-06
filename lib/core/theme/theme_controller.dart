@@ -20,6 +20,8 @@ class ThemeController {
   static const String _adaptiveKey = 'adaptiveColour';
   static const String _titleLogoKey = 'titleLogo';
   static const String _bgKey = 'backgroundColour';
+  static const String _glassIntensityKey = 'glassIntensity';
+  static const double defaultGlassIntensity = 1;
 
   /// Near-black palette used when AMOLED is on (bg + card surfaces).
   static const Color amoledBg = Color(0xFF000000);
@@ -29,9 +31,10 @@ class ThemeController {
   /// Bumped whenever the accent changes, so listeners (root app, shell) rebuild.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
-  /// Selectable accents. First entry is the default coral.
+  /// Selectable accents. First entry is Kuro's default vermilion.
   static const List<(String, Color)> accentPresets = [
-    ('Coral', AppColors.defaultAccent),
+    ('Vermilion', AppColors.defaultAccent),
+    ('Coral', Color(0xFFFF4D57)),
     ('Blue', Color(0xFF4D8DFF)),
     ('Violet', Color(0xFF9B6DFF)),
     ('Emerald', Color(0xFF32D583)),
@@ -46,8 +49,8 @@ class ThemeController {
   // ── Material You ──────────────────────────────────────────────────────────
   // Android 12+ exposes a palette generated from the user's wallpaper. We take
   // four values out of it — the same four the accent picker and AMOLED toggle
-  // already write — so the rest of the app is untouched. Text stays white and
-  // artwork is never tinted; only the app's own chrome follows the wallpaper.
+  // already write — so the rest of the app is untouched. Text stays warm ivory
+  // and artwork is never tinted; only the app's own chrome follows the wallpaper.
 
   /// The four colours pulled out of the wallpaper palette, or null when
   /// unread / unsupported / the toggle is off. Kept as plain [Color]s rather
@@ -181,6 +184,24 @@ class ThemeController {
       await _box.put(_bgKey, colour.toARGB32());
     }
     _applyColors();
+    revision.value++;
+  }
+
+  /// Shared glass intensity for the app's glass surfaces. Zero uses opaque
+  /// surfaces without blur; one preserves the existing appearance.
+  static double get glassIntensity {
+    if (!Hive.isBoxOpen(boxName)) return defaultGlassIntensity;
+    final value = _box.get(_glassIntensityKey);
+    if (value is! num || !value.isFinite) return defaultGlassIntensity;
+    return value.toDouble().clamp(0.0, 1.0).toDouble();
+  }
+
+  static Future<void> setGlassIntensity(double value) async {
+    if (!Hive.isBoxOpen(boxName)) await init();
+    final intensity = value.isFinite
+        ? value.clamp(0.0, 1.0).toDouble()
+        : defaultGlassIntensity;
+    await _box.put(_glassIntensityKey, intensity);
     revision.value++;
   }
 

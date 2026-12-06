@@ -1,5 +1,7 @@
 package com.spyou.watch_app
 
+import com.sol.kuro.R
+
 import android.app.PictureInPictureParams
 import android.content.pm.ActivityInfo
 import android.content.ComponentName

@@ -2,11 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
 import '../../core/brand/zangetsu_mark.dart';
 
 /// The mark being cut into existence: the blade is thrown along its own axis,
-/// the crescent is revealed in its wake burning red, then cools to white as the
-/// red slash lands.
+/// the crescent burns vermilion, then cools to ivory as the slash lands.
 ///
 /// Drawn rather than played back from frames. The paths are already geometry
 /// ([ZangetsuMark]) and the glow is a `MaskFilter.blur` on the same draw call,
@@ -39,10 +39,8 @@ class BankaiPainter extends CustomPainter {
 
   final double t;
 
-  /// The energy colour. Deliberately the artwork's own red rather than a
-  /// dimmer "ember" — the brighter burn is what reads at splash size.
-  static const Color _energy = Color(0xFFF80C19);
-  static const Color _slashRed = Color(0xFFF80C19);
+  static const Color _energy = AppColors.defaultAccent;
+  static const Color _slashRed = AppColors.defaultAccent;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -59,7 +57,7 @@ class BankaiPainter extends CustomPainter {
     if (cut > 0) {
       canvas.save();
       _clipWake(canvas, cut, rad);
-      final body = Color.lerp(Colors.white, _energy, heat)!;
+      final body = Color.lerp(AppColors.textPrimary, _energy, heat)!;
       if (heat > 0.02) {
         canvas.drawPath(
           ZangetsuMark.crescent,
@@ -88,12 +86,16 @@ class BankaiPainter extends CustomPainter {
         canvas.translate(ux * d, uy * d);
         canvas.drawPath(
           ZangetsuMark.blade,
-          Paint()..color = Colors.white.withValues(alpha: g.alpha * fadeIn),
+          Paint()
+            ..color = AppColors.textPrimary.withValues(alpha: g.alpha * fadeIn),
         );
         canvas.restore();
       }
     } else {
-      canvas.drawPath(ZangetsuMark.blade, Paint()..color = Colors.white);
+      canvas.drawPath(
+        ZangetsuMark.blade,
+        Paint()..color = AppColors.textPrimary,
+      );
     }
 
     // ── the red slash: last in, and the last thing still glowing ───────────
@@ -125,7 +127,7 @@ class BankaiPainter extends CustomPainter {
       canvas.drawRect(
         const Rect.fromLTRB(-700, -40, 700, 40),
         Paint()
-          ..color = const Color(0xFFFFE6E6).withValues(alpha: 0.22 * f * f)
+          ..color = AppColors.glassHighlight.withValues(alpha: 0.22 * f * f)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 40),
       );
       canvas.restore();

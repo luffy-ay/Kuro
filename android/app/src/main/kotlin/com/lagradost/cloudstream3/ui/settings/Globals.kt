@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream3.ui.settings
 
+import com.sol.kuro.R
+
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration

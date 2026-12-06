@@ -8,6 +8,7 @@ import '../../core/mode/content_mode.dart';
 import '../../core/mode/content_mode_cubit.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../core/ui/nav_prefs.dart';
 import '../../core/ui/liquid_nav_glass.dart';
 import '../../core/ui/settings_widgets.dart';
@@ -413,6 +414,7 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
       _glassTint,
       extraBlur: _glassBlurEnabled,
       glassVisibility: _glassVisibility,
+      effectStrength: ThemeController.glassIntensity,
     );
     return Row(
       children: [

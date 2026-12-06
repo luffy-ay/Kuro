@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/theme_controller.dart';
 
 /// Apple-style vibrancy. [blur] true → real BackdropFilter (use ONLY on static
 /// overlays: sheets, controls, nav — never inside scrolling content). [blur]
@@ -22,14 +23,16 @@ class FrostedSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = borderRadius ?? BorderRadius.zero;
+    final intensity = ThemeController.glassIntensity;
+    final effectiveOpacity = 1 - (1 - opacity) * intensity;
     final fill = DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.surface.withValues(alpha: opacity),
+        color: AppColors.surface.withValues(alpha: effectiveOpacity),
         borderRadius: r,
       ),
       child: child,
     );
-    if (!blur) {
+    if (!blur || intensity == 0) {
       return RepaintBoundary(
         child: ClipRRect(borderRadius: r, child: fill),
       );
@@ -38,7 +41,10 @@ class FrostedSurface extends StatelessWidget {
       child: ClipRRect(
         borderRadius: r,
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ImageFilter.blur(
+            sigmaX: 18 * intensity,
+            sigmaY: 18 * intensity,
+          ),
           child: fill,
         ),
       ),
@@ -68,7 +74,9 @@ class FakeFrost extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = borderRadius ?? BorderRadius.zero;
-    final base = AppColors.surface.withValues(alpha: opacity);
+    final intensity = ThemeController.glassIntensity;
+    final effectiveOpacity = 1 - (1 - opacity) * intensity;
+    final base = AppColors.surface.withValues(alpha: effectiveOpacity);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
@@ -76,12 +84,15 @@ class FakeFrost extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.alphaBlend(Colors.white.withValues(alpha: 0.07), base),
+            Color.alphaBlend(
+              AppColors.glassHighlight.withValues(alpha: 0.07 * intensity),
+              base,
+            ),
             base,
           ],
         ),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: AppColors.glassHighlight.withValues(alpha: 0.14 * intensity),
           width: 0.5,
         ),
       ),
@@ -95,19 +106,19 @@ class FakeFrost extends StatelessWidget {
           borderRadius: r,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 24,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: 0.35 * intensity),
+              blurRadius: 24 * intensity,
+              offset: Offset(0, 6 * intensity),
             ),
           ],
         ),
         child: ClipRRect(
           borderRadius: r,
-          child: blur
+          child: blur && intensity > 0
               ? BackdropFilter(
                   filter: ImageFilter.blur(
-                    sigmaX: blurSigma,
-                    sigmaY: blurSigma,
+                    sigmaX: blurSigma * intensity,
+                    sigmaY: blurSigma * intensity,
                   ),
                   child: surface,
                 )

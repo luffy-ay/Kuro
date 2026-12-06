@@ -2562,6 +2562,18 @@ class _SearchViewState extends State<_SearchView>
 
   /// The whole search failed — nothing came back at all. Names what went wrong
   /// per source instead of the old blanket "try again".
+  Widget _stateIcon(IconData icon) => Container(
+    width: 76,
+    height: 76,
+    decoration: BoxDecoration(
+      color: AppColors.accentSoft,
+      shape: BoxShape.circle,
+      border: Border.all(color: AppColors.hairline),
+    ),
+    alignment: Alignment.center,
+    child: Icon(icon, size: 34, color: AppColors.glassHighlight),
+  );
+
   Widget _errorView(SearchState state) {
     final failed = state.failedSources.entries.toList();
     final repo = sl<CatalogueRepository>();
@@ -2571,11 +2583,7 @@ class _SearchViewState extends State<_SearchView>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.cloud_off_rounded,
-              size: 52,
-              color: AppColors.textTertiary,
-            ),
+            _stateIcon(Icons.cloud_off_rounded),
             const SizedBox(height: 14),
             Text(
               // state.error is set for the cases that aren't a source failure
@@ -2653,11 +2661,7 @@ class _SearchViewState extends State<_SearchView>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.search_off_rounded,
-              size: 52,
-              color: AppColors.textTertiary,
-            ),
+            _stateIcon(Icons.search_off_rounded),
             const SizedBox(height: 14),
             Text(
               context.l10n.noResultsFor(state.query),

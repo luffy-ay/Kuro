@@ -16,6 +16,8 @@
  */
 package com.spyou.watch_app.mihon
 
+import com.sol.kuro.R
+
 import android.content.Context
 import android.content.Intent
 import com.spyou.watch_app.SourcePrefsCodec

@@ -467,7 +467,7 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
         // avatar did not — it says the same thing in less space and reads.
         final who = active?.viewerName;
         final title = active == null
-            ? 'Zangetsu List'
+            ? 'Kuro List'
             : (who == null || who.isEmpty
                   ? active.displayName
                   : '${active.displayName} · $who');
@@ -1155,7 +1155,27 @@ class _MyListViewState extends State<_MyListView> with WidgetsBindingObserver {
       case TrackerListStatus.loading:
         _shuffleAction = null;
         content = Center(
-          child: CircularProgressIndicator(color: AppColors.accent),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.nights_stay_rounded,
+                size: 38,
+                color: AppColors.glassHighlight,
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  color: AppColors.accent,
+                  strokeWidth: 2,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(context.l10n.loading, style: AppText.caption),
+            ],
+          ),
         );
       case TrackerListStatus.error:
         _shuffleAction = null;

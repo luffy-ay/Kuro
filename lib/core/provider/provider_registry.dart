@@ -443,6 +443,17 @@ class ProviderRegistry {
     }
   }
 
+  /// Removes a single legacy/temporary `bundled://` entry by [name].
+  Future<void> removeBundled(String name) async {
+    final key = providerKey(kBundledRepoUrl, name);
+    if (!_box.containsKey(key)) return;
+    await _box.delete(key);
+    _bundledJs.remove(name);
+    if (entryFor(name) == null) {
+      _manager.remove(name);
+    }
+  }
+
   /// Removes the entry at composite [key] and drops it from the runtime
   /// when no OTHER installed entry shares its sourceId.
   Future<void> uninstall(String key) async {

@@ -48,6 +48,8 @@ import 'core/playback/my_list.dart';
 import 'core/playback/history_merge.dart';
 import 'core/playback/resume_store.dart';
 import 'core/playback/watch_history.dart';
+import 'core/provider/default_sources_seeder.dart';
+import 'core/provider/ecosystem_sources_seeder.dart';
 import 'core/provider/provider_registry.dart';
 import 'core/profiles/viewer_profile.dart';
 import 'core/reading/read_history.dart';
@@ -650,6 +652,14 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     if (now && sl.isRegistered<HomeCubit>() && sl<HomeCubit>().state.offline) {
       unawaited(sl<HomeCubit>().load());
     }
+    if (now && !widget.bootOffline) {
+      if (sl.isRegistered<DefaultSourcesSeeder>()) {
+        unawaited(sl<DefaultSourcesSeeder>().seedIfNeeded());
+      }
+      if (sl.isRegistered<EcosystemSourcesSeeder>()) {
+        unawaited(sl<EcosystemSourcesSeeder>().seedIfNeeded());
+      }
+    }
   }
 
   /// Metadata provider changed: rows differ between AniList/MAL/TMDB/Simkl, so
@@ -857,6 +867,19 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     // of onboarding + fire-and-forget so it never delays launch.
     unawaited(PushService.instance.init());
     unawaited(ContinueWidgetService.instance.init());
+    if (!widget.bootOffline &&
+        (sl.isRegistered<DefaultSourcesSeeder>() ||
+            sl.isRegistered<EcosystemSourcesSeeder>())) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        if (sl.isRegistered<DefaultSourcesSeeder>()) {
+          unawaited(sl<DefaultSourcesSeeder>().seedIfNeeded());
+        }
+        if (sl.isRegistered<EcosystemSourcesSeeder>()) {
+          unawaited(sl<EcosystemSourcesSeeder>().seedIfNeeded());
+        }
+      });
+    }
     final elapsed = DateTime.now().difference(start);
     // The intro animation is 1600ms, so anything past that is just dead
     // waiting. Give it a hair over (1700) so the logo lands, then go — used

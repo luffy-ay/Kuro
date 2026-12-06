@@ -80,7 +80,7 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
-        <service android:name=".RemoteConnectionService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
+        <service android:name="com.spyou.watch_app.RemoteConnectionService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
         <!-- Phone remote QR pairing scanner (ZXing Android Embedded): portrait on phones. -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
@@ -97,11 +97,11 @@
             android:foregroundServiceType="dataSync" />
         <!-- Keeps the process alive for native torrent downloads (phase 2). -->
         <service
-            android:name=".TorrentDownloadService"
+            android:name="com.spyou.watch_app.TorrentDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
         <activity
-            android:name=".MainActivity"
+            android:name="com.spyou.watch_app.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -190,7 +190,7 @@
 
         <!-- Continue Watching home-screen widget (2x2 and 4x2). Refreshed only
              when the app pushes an update; no periodic wake-ups. -->
-        <receiver android:name=".ContinueWidgetWide" android:exported="false"
+        <receiver android:name="com.spyou.watch_app.ContinueWidgetWide" android:exported="false"
             android:label="Continue Watching (wide)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -198,7 +198,7 @@
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_continue_wide_info" />
         </receiver>
-        <receiver android:name=".ContinueWidgetSmall" android:exported="false"
+        <receiver android:name="com.spyou.watch_app.ContinueWidgetSmall" android:exported="false"
             android:label="Continue Watching">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -218,8 +218,8 @@
              Renaming or removing an alias orphans it on users' home screens, so
              these names are permanent once shipped. -->
         <activity-alias
-            android:name=".MainActivityCrescent"
-            android:targetActivity=".MainActivity"
+            android:name="com.spyou.watch_app.MainActivityCrescent"
+            android:targetActivity="com.spyou.watch_app.MainActivity"
             android:exported="true"
             android:enabled="true"
             android:icon="@mipmap/ic_launcher_crescent"
@@ -230,8 +230,8 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".MainActivityDefault"
-            android:targetActivity=".MainActivity"
+            android:name="com.spyou.watch_app.MainActivityDefault"
+            android:targetActivity="com.spyou.watch_app.MainActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher"
@@ -242,8 +242,8 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".MainActivityClassic"
-            android:targetActivity=".MainActivity"
+            android:name="com.spyou.watch_app.MainActivityClassic"
+            android:targetActivity="com.spyou.watch_app.MainActivity"
             android:exported="true"
             android:enabled="false"
             android:icon="@mipmap/ic_launcher_classic"
@@ -258,7 +258,7 @@
              AppCompatActivity and shows a BottomSheetDialogFragment). Transparent
              Material theme; finishes when the sheet is dismissed. -->
         <activity
-            android:name=".cloudstream.CloudStreamSettingsActivity"
+            android:name="com.spyou.watch_app.cloudstream.CloudStreamSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.CloudStreamSettings"
@@ -267,7 +267,7 @@
              that cast their load context to AppCompatActivity (our main screen is a
              FlutterActivity). Transparent, no history, hidden from recents. -->
         <activity
-            android:name=".cloudstream.CsPluginLoaderActivity"
+            android:name="com.spyou.watch_app.cloudstream.CsPluginLoaderActivity"
             android:exported="false"
             android:taskAffinity=""
             android:noHistory="true"
@@ -277,7 +277,7 @@
         <!-- Hosts an Aniyomi extension's ConfigurableAnimeSource settings UI via a
              PreferenceFragmentCompat. Launched by AniyomiBridge.openSourceSettings. -->
         <activity
-            android:name=".aniyomi.AniyomiSettingsActivity"
+            android:name="com.spyou.watch_app.aniyomi.AniyomiSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.AniyomiSettings"
@@ -285,7 +285,7 @@
         <!-- Hosts a Mihon extension's ConfigurableSource settings UI via a
              PreferenceFragmentCompat. Launched by MihonBridge.openSourceSettings. -->
         <activity
-            android:name=".mihon.MihonSettingsActivity"
+            android:name="com.spyou.watch_app.mihon.MihonSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.MihonSettings"
@@ -294,7 +294,7 @@
              challenge; cf_clearance lands in the shared CookieManager the Mihon
              OkHttp client reads. -->
         <activity
-            android:name=".mihon.SourceWebViewActivity"
+            android:name="com.spyou.watch_app.mihon.SourceWebViewActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.MihonSettings"
@@ -303,7 +303,7 @@
              bar; renders ExoPlayer's SurfaceView straight to the window so TVs
              that black-screen the Flutter platform-view player show video. -->
         <activity
-            android:name=".TvPlayerActivity"
+            android:name="com.spyou.watch_app.TvPlayerActivity"
             android:exported="false"
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
@@ -312,7 +312,7 @@
             orientation preference controls its initial layout and rotation.
             This is scoped to this Activity; TV keeps its fixed orientation. -->
         <activity
-            android:name=".PhonePlayerActivity"
+            android:name="com.spyou.watch_app.PhonePlayerActivity"
             android:exported="false"
             android:screenOrientation="unspecified"
             android:theme="@style/Theme.PhonePlayer"
