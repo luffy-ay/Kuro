@@ -10,6 +10,7 @@ import '../../core/download/chapter_download_store.dart';
 import '../../core/download/download_prefs.dart';
 import '../../core/export/epub_writer.dart';
 import '../../core/models/episode.dart';
+import '../../core/platform/app_paths.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/app_toast.dart';
@@ -161,14 +162,14 @@ class _EpubExportBodyState extends State<_EpubExportBody> {
   /// the move failed (the file is left at [local] either way).
   Future<String?> _publish(File local, String subDir) async {
     final drive = _drivePath();
-    if (drive != null) {
+    if (drive != null || isDesktopPlatform) {
       try {
-        final dir = Directory('$drive/$subDir');
-        await dir.create(recursive: true);
-        final dest = '${dir.path}/${local.uri.pathSegments.last}';
-        await local.copy(dest);
-        await local.delete();
-        return dest;
+        final root = await desktopDownloadsRoot(customLocation: drive);
+        final localSub = subDir.replaceAll('/', Platform.pathSeparator);
+        return await moveFileToDirectory(
+          local,
+          Directory('${root.path}${Platform.pathSeparator}$localSub'),
+        );
       } catch (_) {
         return null;
       }
@@ -254,12 +255,14 @@ class _EpubExportBodyState extends State<_EpubExportBody> {
       return;
     }
 
-    final show = 'Zangetsu/${ChapterDownloadStore.safeName(widget.showTitle)}';
+    final show =
+        '$kDownloadAppFolder/${ChapterDownloadStore.safeName(widget.showTitle)}';
     final saved = await _publish(written, show);
     if (!mounted) return;
     setState(() => _exporting = false);
     final folderLabel =
-        sl<DownloadPrefs>().locationLabel ?? context.l10n.downloadsZangetsu;
+        sl<DownloadPrefs>().locationLabel ??
+        formatAppDownloadLabel(context.l10n.downloadsZangetsu);
     Navigator.of(context).pop();
     showAppToast(
       context,
@@ -276,7 +279,8 @@ class _EpubExportBodyState extends State<_EpubExportBody> {
     final downloadedCount = _downloaded.length;
     final canExport = downloadedCount > 0 && !_exporting;
     final folderLabel =
-        sl<DownloadPrefs>().locationLabel ?? l10n.downloadsZangetsu;
+        sl<DownloadPrefs>().locationLabel ??
+        formatAppDownloadLabel(l10n.downloadsZangetsu);
 
     return SafeArea(
       child: Padding(

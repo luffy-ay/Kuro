@@ -73,8 +73,10 @@ Future<bool> confirmJoinBeta(BuildContext context) async {
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -138,6 +140,7 @@ Future<bool> confirmJoinBeta(BuildContext context) async {
               ),
             ],
           ),
+        ),
         ),
       ),
     ),
@@ -243,16 +246,15 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       _error = null;
     });
     try {
-      final file = await widget.service.downloadApk(
-        widget.info.apkUrl,
-        expectedSize: widget.info.apkSize,
+      final file = await widget.service.downloadUpdate(
+        widget.info,
         onProgress: (p) {
           if (mounted) setState(() => _progress = p);
         },
       );
       if (!mounted) return;
       setState(() => _progress = 1);
-      final ok = await widget.service.installApk(file);
+      final ok = await widget.service.installUpdate(file);
       if (!mounted) return;
       if (ok) {
         Navigator.of(context).pop(); // installer launched — close the dialog
@@ -287,8 +289,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,6 +421,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

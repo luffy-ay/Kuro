@@ -12,6 +12,7 @@ import 'package:watch_app/core/hive/safe_box.dart';
 import '../di/injector.dart';
 import '../logging/app_logger.dart';
 import '../mode/content_mode.dart';
+import '../platform/app_paths.dart';
 import 'cbz_image.dart';
 import 'chapter_download.dart';
 import 'download_prefs.dart';
@@ -216,7 +217,7 @@ class ChapterDownloadStore {
       ..sort((a, b) => a.path.compareTo(b.path));
     if (files.isEmpty) return d;
 
-    final show = 'Zangetsu/${safeName(d.showTitle)}';
+    final show = '$kDownloadAppFolder/${safeName(d.showTitle)}';
     final chapter = safeName(d.chapterTitle);
     // Manga leaves as one archive; a novel is a single html file already.
     final packed = d.mode == ContentMode.novel
@@ -227,14 +228,29 @@ class ChapterDownloadStore {
     final drive = _drivePath();
     final moved = <String>[];
     try {
+      final desktopRoot = (drive == null && isDesktopPlatform)
+          ? await desktopDownloadsRoot()
+          : null;
+      final localSub = sub.replaceAll('/', Platform.pathSeparator);
       for (final f in packed) {
-        final to = drive != null
-            ? await _moveToDrive(f, '$drive/$sub')
-            : await FileDownloader().moveFileToSharedStorage(
-                f.path,
-                SharedStorage.downloads,
-                directory: sub,
-              );
+        final String? to;
+        if (drive != null) {
+          to = await moveFileToDirectory(
+            f,
+            Directory('$drive${Platform.pathSeparator}$localSub'),
+          );
+        } else if (desktopRoot != null) {
+          to = await moveFileToDirectory(
+            f,
+            Directory('${desktopRoot.path}${Platform.pathSeparator}$localSub'),
+          );
+        } else {
+          to = await FileDownloader().moveFileToSharedStorage(
+            f.path,
+            SharedStorage.downloads,
+            directory: sub,
+          );
+        }
         if (to == null) throw const FileSystemException('move returned null');
         moved.add(to);
       }
@@ -260,7 +276,7 @@ class ChapterDownloadStore {
     // alphabetically, so `moved.first` is no longer safe once a chapter has
     // pictures — pick the actual HTML file by name instead.
     final text = moved.firstWhere(
-      (p) => p.endsWith('/$textFile'),
+      (p) => p.endsWith('/$textFile') || p.endsWith('\\$textFile'),
       orElse: () => moved.first,
     );
     return d.copyWith(textPath: text);
@@ -308,14 +324,6 @@ class ChapterDownloadStore {
     final loc = sl<DownloadPrefs>().locationUri;
     if (loc == null || loc.isEmpty || isUriPath(loc)) return null;
     return loc;
-  }
-
-  static Future<String> _moveToDrive(File f, String dirPath) async {
-    await Directory(dirPath).create(recursive: true);
-    final to = '$dirPath/${f.uri.pathSegments.last}';
-    await f.copy(to);
-    await f.delete();
-    return to;
   }
 
   static Future<void> deleteDir(Directory d) async {

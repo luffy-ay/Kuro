@@ -879,6 +879,7 @@ class _DetailScreenTvState extends State<DetailScreenTv> {
       size,
       eps.length,
       _trackingAvailable(detail),
+      officialLinksFor(item, detail).isNotEmpty,
       Localizations.localeOf(context),
     ];
     final cached = _heroCache;
@@ -944,6 +945,18 @@ class _DetailScreenTvState extends State<DetailScreenTv> {
                               label: context.l10n.tracking,
                               active: _tracked,
                               onTap: () => _openTrackingSheet(detail),
+                            ),
+                          if (officialLinksFor(item, detail).isNotEmpty)
+                            _TvDetailAction(
+                              focusKey: const ValueKey('tv-detail-official'),
+                              icon: Icons.verified_outlined,
+                              label: 'Official',
+                              onTap: () => _openOfficialSiteFor(
+                                context,
+                                item,
+                                detail,
+                                isTv: true,
+                              ),
                             ),
                           if (eps.length > 1)
                             _TvDetailAction(

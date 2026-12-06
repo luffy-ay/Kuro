@@ -5,6 +5,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../download/download_prefs.dart';
 import '../platform/apple_tv.dart';
 import '../platform/app_paths.dart';
 
@@ -69,20 +70,32 @@ class BackupFile {
     // its path (restore-from-file lists it) instead of failing. On a phone
     // (keepLocalCopy == false) localCopyPath is null, so this is byte-identical.
     if (isAppleTv) return localCopyPath;
+    if (isDesktopPlatform) {
+      try {
+        final root = await desktopDownloadsRoot();
+        return await moveFileToDirectory(
+          file,
+          Directory('${root.path}${Platform.pathSeparator}$kDownloadAppFolder'),
+        );
+      } catch (_) {
+        return localCopyPath;
+      }
+    }
     try {
       final shared = await FileDownloader().moveFileToSharedStorage(
         file.path,
         SharedStorage.downloads,
-        directory: 'Zangetsu',
+        directory: kDownloadAppFolder,
       );
       if (shared != null && shared.isNotEmpty) return shared;
     } catch (_) {/* shared storage unavailable (common on TV) */}
     return localCopyPath;
   }
 
-  /// App-private backups directory (Caches on Apple TV, external storage on Android).
+  /// App-private backups directory (Caches on Apple TV, Application Support on
+  /// desktop, external storage on Android).
   Future<Directory?> _localBackupDir() async {
-    if (isAppleTv) {
+    if (isAppleTv || isDesktopPlatform) {
       return writableAppSubdir('backups');
     }
     final ext = await getExternalStorageDirectory();
@@ -93,9 +106,7 @@ class BackupFile {
   }
 
   /// Backup files this app can read back without a document picker, newest
-  /// first. Scans the app-private backups dir plus a best-effort look at the
-  /// public Downloads/Zangetsu folder (readable on many TV boxes). Used by the
-  /// TV restore flow in place of the (usually absent) system file picker.
+  /// first. Scans the app-private backups dir plus the public Downloads folder.
   Future<List<File>> listLocalBackups() async {
     final found = <String, File>{}; // de-dupe by file name
     Future<void> scan(Directory? d) async {
@@ -103,14 +114,30 @@ class BackupFile {
       try {
         for (final e in d.listSync()) {
           if (e is File && e.path.toLowerCase().endsWith('.json')) {
-            found[e.uri.pathSegments.last] = e;
+            final name = e.path.split(RegExp(r'[/\\]')).last;
+            found[name] = e;
           }
         }
       } catch (_) {/* unreadable dir (scoped storage) — skip */}
     }
 
     await scan(await _localBackupDir());
-    await scan(Directory('/storage/emulated/0/Download/Zangetsu'));
+    if (isDesktopPlatform) {
+      final root = await desktopDownloadsRoot();
+      await scan(
+        Directory('${root.path}${Platform.pathSeparator}$kDownloadAppFolder'),
+      );
+      if (kDownloadAppFolder != 'Zangetsu') {
+        await scan(Directory('${root.path}${Platform.pathSeparator}Zangetsu'));
+      }
+    } else {
+      await scan(
+        Directory('/storage/emulated/0/Download/$kDownloadAppFolder'),
+      );
+      if (kDownloadAppFolder != 'Zangetsu') {
+        await scan(Directory('/storage/emulated/0/Download/Zangetsu'));
+      }
+    }
 
     final files = found.values.toList()
       ..sort((a, b) => b.path.compareTo(a.path)); // name embeds the timestamp

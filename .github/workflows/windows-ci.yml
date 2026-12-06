@@ -1,0 +1,97 @@
+name: Windows CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: |
+          dart analyze `
+            lib/core/app_config.dart `
+            lib/core/backup/backup_file.dart `
+            lib/core/brand/kuro_mark.dart `
+            lib/core/download/chapter_download_store.dart `
+            lib/core/download/download_prefs.dart `
+            lib/core/download/external_subtitle_export.dart `
+            lib/core/platform/app_paths.dart `
+            lib/core/platform/desktop_window.dart `
+            lib/core/theme/app_colors.dart `
+            lib/core/theme/app_theme.dart `
+            lib/core/theme/theme_controller.dart `
+            lib/core/theme/ui_style_prefs.dart `
+            lib/core/ui/episode_unavailable_dialog.dart `
+            lib/core/ui/splash_style.dart `
+            lib/core/update/update_service.dart `
+            lib/features/detail/epub_export_sheet.dart `
+            lib/features/home/home_screen.dart `
+            lib/features/onboarding/aperture_splash.dart `
+            lib/features/player/player_screen.dart `
+            lib/features/shell/desktop_nav_chrome.dart `
+            lib/features/shell/root_shell.dart `
+            lib/features/settings/appearance_screen.dart `
+            lib/features/settings/nav_tabs_screen.dart `
+            lib/features/settings/app_face_screen.dart `
+            lib/features/settings/settings_about.dart `
+            lib/features/update/update_dialog.dart
+
+      - name: Run Windows UI & core tests
+        run: |
+          flutter test `
+            test/core/brand `
+            test/core/backup/backup_file_test.dart `
+            test/core/download/external_subtitle_export_test.dart `
+            test/core/platform/desktop_storage_test.dart `
+            test/core/theme/ui_style_prefs_test.dart `
+            test/core/ui/splash_style_test.dart `
+            test/core/ui/poster_palette_test.dart `
+            test/core/ui/featured_banner_edge_test.dart `
+            test/core/ui/poster_card_customization_test.dart `
+            test/core/update `
+            test/download/chapter_download_store_publish_test.dart `
+            test/features/player/desktop_player_escape_test.dart `
+            test/features/settings/download_location_screen_test.dart `
+            test/features/shell/desktop_nav_chrome_test.dart `
+            test/features/settings/nav_tabs_screen_test.dart `
+            test/features/settings/settings_screen_test.dart `
+            test/features/update/update_dialog_tv_test.dart
+
+      - name: Build Windows Release
+        run: flutter build windows --release --dart-define=KURO_UPDATE_REPO=${{ github.repository }}
+
+      - name: Package Windows build
+        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "kuro-windows-x64.zip"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuro-windows-x64
+          path: kuro-windows-x64.zip
+          retention-days: 14

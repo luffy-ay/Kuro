@@ -64,7 +64,13 @@ void main() {
       final result = await store.publish(novelRec(), staged);
 
       expect(result.textPath, isNotNull);
-      expect(result.textPath, endsWith('/${ChapterDownloadStore.textFile}'));
+      expect(
+        result.textPath,
+        anyOf(
+          endsWith('/${ChapterDownloadStore.textFile}'),
+          endsWith('\\${ChapterDownloadStore.textFile}'),
+        ),
+      );
       expect(await File(result.textPath!).readAsString(), '<p>hello</p>');
     },
   );

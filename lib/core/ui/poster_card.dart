@@ -17,6 +17,7 @@ import '../aniyomi/aniyomi_image_provider.dart';
 import '../mihon/mihon_image_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../theme/ui_style_prefs.dart';
 
 const _posterTextScrim = LinearGradient(
   begin: Alignment.bottomCenter,
@@ -272,6 +273,7 @@ bool posterTitleInside(
 
 class _PosterCardState extends State<PosterCard> {
   bool _pressed = false;
+  bool _hovered = false;
 
   /// Set when a custom URL fails so the card sticks to the original poster.
   /// Cleared on any settings change so a new pattern is picked up at once.
@@ -282,6 +284,7 @@ class _PosterCardState extends State<PosterCard> {
     super.initState();
     PlaybackPrefs.posterRevision.addListener(_refresh);
     CustomPosterPrefs.revision.addListener(_refresh);
+    UiStylePrefs.revision.addListener(_refresh);
   }
 
   void _refresh() {
@@ -293,6 +296,7 @@ class _PosterCardState extends State<PosterCard> {
   void dispose() {
     PlaybackPrefs.posterRevision.removeListener(_refresh);
     CustomPosterPrefs.revision.removeListener(_refresh);
+    UiStylePrefs.revision.removeListener(_refresh);
     super.dispose();
   }
 
@@ -451,24 +455,35 @@ class _PosterCardState extends State<PosterCard> {
       );
     }
 
+    final posterRadius = UiStylePrefs.radius(12);
+    final borderSide = UiStylePrefs.cardBorderSide(accentTint: _hovered);
     return RepaintBoundary(
-      child: GestureDetector(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        onTapDown: interactive ? _handleTapDown : null,
-        onTapUp: interactive ? _handleTapUp : null,
-        onTapCancel: interactive ? _handleTapCancel : null,
-        child: AnimatedScale(
-          scale: _pressed ? 0.97 : 1.0,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
+      child: MouseRegion(
+        onEnter: interactive && UiStylePrefs.isDesktop
+            ? (_) => setState(() => _hovered = true)
+            : null,
+        onExit: interactive && UiStylePrefs.isDesktop
+            ? (_) => setState(() => _hovered = false)
+            : null,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          onTapDown: interactive ? _handleTapDown : null,
+          onTapUp: interactive ? _handleTapUp : null,
+          onTapCancel: interactive ? _handleTapCancel : null,
+          child: AnimatedScale(
+            scale: _pressed
+                ? 0.97
+                : (_hovered && interactive ? 1.02 : 1.0),
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: ClipRSuperellipse(
+                    borderRadius: BorderRadius.circular(posterRadius),
+                    child: Stack(
                     fit: StackFit.expand,
                     children: [
                       if (artUrl == null)
@@ -615,6 +630,27 @@ class _PosterCardState extends State<PosterCard> {
                             ],
                           ),
                         ),
+                      if (borderSide != null || _hovered)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    posterRadius,
+                                  ),
+                                  side:
+                                      borderSide ??
+                                      BorderSide(
+                                        color: AppColors.accent.withValues(
+                                          alpha: 0.45,
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -640,6 +676,7 @@ class _PosterCardState extends State<PosterCard> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

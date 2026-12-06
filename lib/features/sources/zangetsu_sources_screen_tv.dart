@@ -627,6 +627,10 @@ class _ZTvReposContent extends StatelessWidget {
                     r,
               ];
         if (repos.isEmpty) {
+          final canSyncDefault =
+              !searching &&
+              sl.isRegistered<DefaultSourcesSeeder>() &&
+              sl<DefaultSourcesSeeder>().isConfigured;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: EmptyState(
@@ -634,6 +638,19 @@ class _ZTvReposContent extends StatelessWidget {
               message: searching
                   ? context.l10n.noProvidersMatchQuery(query.trim())
                   : context.l10n.noReposAddedYetPress(context.l10n.addRepo),
+              actionLabel: canSyncDefault ? 'Sync default sources' : null,
+              onAction: canSyncDefault
+                  ? () async {
+                      final ok = await sl<DefaultSourcesSeeder>().seedIfNeeded(
+                        force: true,
+                      );
+                      if (!ok) {
+                        showGlobalSnack(
+                          'Could not sync default sources — check your connection',
+                        );
+                      }
+                    }
+                  : null,
             ),
           );
         }

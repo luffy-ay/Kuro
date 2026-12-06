@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:background_downloader/background_downloader.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/di/injector.dart';
@@ -136,14 +139,28 @@ class _DownloadLocationScreenState extends State<DownloadLocationScreen> {
                   icon: Icons.folder_open_outlined,
                   title: context.l10n.chooseFolder,
                   onTap: () async {
-                    final uri = await FileDownloader().uri.pickDirectory(
-                      persistedUriPermission: true,
-                    );
-                    if (uri == null) return; // canceled
-                    await sl<DownloadPrefs>().setLocation(
-                      uri.toString(),
-                      folderLabelFromUri(uri),
-                    );
+                    if (Platform.isAndroid || Platform.isIOS) {
+                      final uri = await FileDownloader().uri.pickDirectory(
+                        persistedUriPermission: true,
+                      );
+                      if (uri == null) return; // canceled
+                      await sl<DownloadPrefs>().setLocation(
+                        uri.toString(),
+                        folderLabelFromUri(uri),
+                      );
+                    } else {
+                      final dir = await FilePicker.getDirectoryPath(
+                        dialogTitle: context.l10n.chooseFolder,
+                      );
+                      if (dir == null || dir.trim().isEmpty) return;
+                      final clean = dir.trim();
+                      final parts = clean
+                          .split(RegExp(r'[/\\]'))
+                          .where((s) => s.isNotEmpty)
+                          .toList();
+                      final label = parts.isNotEmpty ? parts.last : clean;
+                      await sl<DownloadPrefs>().setLocation(clean, label);
+                    }
                     if (mounted) setState(() {});
                   },
                 ),

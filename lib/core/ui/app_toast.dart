@@ -1,16 +1,30 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 import 'dock_visibility.dart';
 
+bool get _usesNativeFluttertoast => Platform.isAndroid || Platform.isIOS;
+
 /// The app's toast — a dark pill above the dock.
 ///
 /// The app deliberately doesn't use SnackBars: they push content, sit under
 /// the floating dock, and look nothing like the rest of the chrome. This was
 /// copy-pasted in three places before it earned a home.
-void showAppToast(BuildContext context, String message) {
+void showAppToast(
+  BuildContext context,
+  String message, {
+  double bottomOffset = kDockClearance,
+}) {
+  if (!_usesNativeFluttertoast) {
+    final overlay = Overlay.maybeOf(context);
+    if (overlay != null) {
+      showAppToastIn(overlay, message, bottomOffset: bottomOffset);
+    }
+    return;
+  }
   (FToast()..init(context)).showToast(
     gravity: ToastGravity.BOTTOM,
     toastDuration: _duration,
@@ -18,7 +32,7 @@ void showAppToast(BuildContext context, String message) {
       // Clears the dock, which floats over content — the same figure the
       // shell's exit toast uses.
       padding: EdgeInsets.only(
-        bottom: kDockClearance + MediaQuery.paddingOf(context).bottom,
+        bottom: bottomOffset + MediaQuery.paddingOf(context).bottom,
         left: 24,
         right: 24,
       ),
@@ -36,7 +50,11 @@ void showAppToast(BuildContext context, String message) {
 /// the key's own context sits above the overlay, and the overlay's context
 /// cannot find itself. Both throw "Overlay is null", which is how the Z Mode
 /// provider-fallback notice silently never appeared.
-VoidCallback showAppToastIn(OverlayState overlay, String message) {
+VoidCallback showAppToastIn(
+  OverlayState overlay,
+  String message, {
+  double bottomOffset = kDockClearance,
+}) {
   var dismissed = false;
   Timer? timer;
   late final OverlayEntry entry;
@@ -58,7 +76,7 @@ VoidCallback showAppToastIn(OverlayState overlay, String message) {
     builder: (context) => Positioned(
       left: 24,
       right: 24,
-      bottom: kDockClearance + MediaQuery.paddingOf(context).bottom,
+      bottom: bottomOffset + MediaQuery.paddingOf(context).bottom,
       // Never eat a tap: this is a notice, and it floats over live content.
       child: IgnorePointer(
         // An overlay entry has no Material above it, and text without one

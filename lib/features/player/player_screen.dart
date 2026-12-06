@@ -27,6 +27,7 @@ import '../../core/zmode/playback_resolver.dart';
 import '../../core/tracker/tracker_hub.dart';
 import '../../core/playback/external_player.dart';
 import '../../core/logging/app_logger.dart';
+import '../../core/platform/desktop_window.dart';
 import 'phone_playback_launch.dart';
 import 'episode_player_route.dart';
 import 'in_app_mini_player.dart';
@@ -697,6 +698,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   static const _iosPipChannel = MethodChannel('zangetsu/ios_pip');
   bool _pipSupported = false; // device supports PiP + we're on Android
   bool _inPip = false; // currently rendering inside the PiP window
+  bool get _isMobile => Platform.isAndroid || Platform.isIOS;
+  bool _desktopFullscreen = false;
+  bool _desktopMuted = false;
+  int _desktopUnmuteVolume = 100;
+  final FocusNode _desktopFocusNode = FocusNode(debugLabel: 'player-desktop');
   StreamSubscription<PiPStatus>? _pipSub;
   StreamSubscription<bool>? _iosPipPlaying;
   // Playing / video-size listeners that keep the PiP window's buttons and
@@ -721,13 +727,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       '[player-route] dead-end dialog closed retry=$again',
     );
     if (again) {
+      _desktopFocusNode.requestFocus();
       _c.openEpisode(_c.state.currentIndex);
       return;
     }
-    // maybePop, not pop: the player is not always the top route (a sheet may
-    // still be closing), and popping the wrong one would take the whole screen
-    // out from under them.
-    await Navigator.of(context).maybePop();
+    // User asked to go back (or dismissed the dead-end dialog): leave immediately
+    // rather than routing through double-back close confirmation.
+    _leavePlayer();
   }
 
   @override
@@ -823,7 +829,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int? _watchSeason;
 
   bool get _watchPageEnabled =>
-      !sl<AppMode>().isTv && (!Platform.isAndroid || _chosenPlayer.isEmpty);
+      !DesktopWindow.isDesktop &&
+      !sl<AppMode>().isTv &&
+      (!Platform.isAndroid || _chosenPlayer.isEmpty);
 
   /// Live frames for the watch-page ambient glow. Sampled slowly from the
   /// playing texture (a blurred backdrop needs no frame rate), only while
@@ -911,6 +919,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _applyPlayerSystemUi() {
+    if (!_isMobile) return;
     final watchPage =
         _watchPageEnabled && _presentation == PlayerPresentation.watchPage;
     SystemChrome.setEnabledSystemUIMode(
@@ -963,6 +972,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final current = MediaQuery.orientationOf(context);
     if (_lastOrientation == null) {
       _applyInitialPresentation(current);
+      return;
+    }
+    if (!_isMobile) {
+      _lastOrientation = current;
       return;
     }
     final next = rotationPresentation(
@@ -1121,6 +1134,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// landscape we then ask Android for SENSOR_LANDSCAPE, like the Android
   /// player, so it flips either way.
   Future<void> _lockOrientation() async {
+    if (!_isMobile) return;
     await SystemChrome.setPreferredOrientations(_orientationLock);
     // Re-read after the await: a later call (portrait toggle, closing the
     // player) may have changed the lock, and must not be overridden here.
@@ -1237,7 +1251,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Wake-lock is bound to playback in _startSession, once the player exists.
     // The volume swipe sets the real system volume; hide the OS volume bar so
     // only our own HUD shows (CloudStream draws its own too). Restored on exit.
-    if (_gesturesEnabled) {
+    if (_isMobile && _gesturesEnabled) {
       FlutterVolumeController.updateShowSystemUI(false);
     }
     _setupPip();
@@ -1421,7 +1435,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             'pos=${_c.player.state.position.inSeconds}s',
           );
           setState(() => _inPip = inPip);
-          if (!inPip && _docked) {
+          if (!inPip && _docked && _isMobile) {
             SystemChrome.setPreferredOrientations(const [
               DeviceOrientation.portraitUp,
             ]);
@@ -1567,10 +1581,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     route.dock((video, restore) {
       setState(() => _docked = true);
       _stopAmbientSampler();
-      SystemChrome.setPreferredOrientations(const [
-        DeviceOrientation.portraitUp,
-      ]);
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      if (_isMobile) {
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]);
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      }
       return InAppMiniPlayer(
         video: video,
         entranceReady: morphed
@@ -2218,14 +2234,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (nav.canPop()) nav.pop();
   }
 
+  bool get _canLeaveImmediately =>
+      !_ready ||
+      _loadError != null ||
+      _c.state.loadingSources ||
+      _c.state.error != null ||
+      !_c.everStarted ||
+      sl<PlaybackPrefs>().closeConfirmation == 'direct' ||
+      (DesktopWindow.isDesktop &&
+          sl<PlaybackPrefs>().closeConfirmation != 'confirm');
+
   // A user-initiated close (back button, system back, cast-panel back). Applies
   // the Settings → Playback → Close confirmation choice: 'direct' never reaches
   // here (PopScope lets it pop straight through); 'confirm' asks first;
-  // 'double_back' (default) needs a second back within 2s.
+  // 'double_back' (default on mobile) needs a second back within 2s.
   Future<void> _handleCloseRequest() async {
-    // Nothing playing yet — the "Finding…" spinner has no close to confirm.
-    // Leaving must be instant, not gated behind double-back/confirm.
-    if (_c.state.loadingSources) {
+    // Nothing playing yet, error screen, or desktop non-confirm mode:
+    // leaving must be instant, never gated behind Android's double-back toast.
+    if (_canLeaveImmediately) {
       _leavePlayer();
       return;
     }
@@ -2263,6 +2289,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    _desktopFocusNode.dispose();
     _fullscreenRotationPull.dispose();
     _minimizeRequests.dispose();
     _orientationTurns?.cancel();
@@ -2312,7 +2339,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _pipChannel.invokeMethod('setAutoPip', false);
     }
     // Hand brightness back to the system when leaving the player.
-    if (_gesturesEnabled) {
+    if (_isMobile && _gesturesEnabled) {
       ScreenBrightness.instance.resetApplicationScreenBrightness().catchError(
         (_) {},
       );
@@ -2343,15 +2370,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // On TV the app is always landscape — restoring portrait here (correct for
     // phones) would squish the 10-foot layout into a narrow strip after exiting
     // the player. So on TV we restore landscape; phones keep portrait as before.
-    SystemChrome.setPreferredOrientations(
-      sl<AppMode>().isTv
-          ? const [
-              DeviceOrientation.landscapeLeft,
-              DeviceOrientation.landscapeRight,
-            ]
-          : const [DeviceOrientation.portraitUp],
-    );
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (_isMobile) {
+      SystemChrome.setPreferredOrientations(
+        sl<AppMode>().isTv
+            ? const [
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]
+            : const [DeviceOrientation.portraitUp],
+      );
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+    if (_desktopFullscreen) {
+      unawaited(DesktopWindow.setFullscreen(false));
+    }
     super.dispose();
   }
 
@@ -2511,12 +2543,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _lastHudPct = -1; // fresh swipe → don't tick on the first sample
     _dragIsBrightness =
         d.localPosition.dx < MediaQuery.of(context).size.width / 2;
+    if (!_isMobile && _dragIsBrightness) return;
     if (_dragIsBrightness) {
       try {
         _dragValue = await ScreenBrightness.instance.application;
       } catch (_) {
         _dragValue = 0.5;
       }
+    } else if (!_isMobile) {
+      final vol = _c.player.state.volume.round().clamp(0, 200);
+      _dragValue = (vol / 200.0).clamp(0.0, 1.0);
     } else {
       // CloudStream-style: the 0–200% slider maps 0–100% to the REAL system
       // volume and 100–200% to mpv's software boost. Seed from whichever is
@@ -2539,6 +2575,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
     if (!_gesturesEnabled || _pinching) return;
+    if (!_isMobile && _dragIsBrightness) return;
     final h = MediaQuery.of(context).size.height;
     // Drag up (negative delta) increases the value.
     _dragValue = (_dragValue - d.primaryDelta! / (h * 0.7)).clamp(0.0, 1.0);
@@ -2546,6 +2583,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ScreenBrightness.instance
           .setApplicationScreenBrightness(_dragValue)
           .catchError((_) {});
+    } else if (!_isMobile) {
+      final vol = (_dragValue * 200).round().clamp(0, 200);
+      _desktopMuted = vol == 0;
+      if (vol > 0) _desktopUnmuteVolume = vol;
+      if (vol > 100) {
+        unawaited(_c.setVolumeBoost(vol));
+      } else {
+        unawaited(_c.player.setVolume(vol.toDouble()));
+      }
     } else {
       // 0–200% slider: 0–100% drives the REAL system volume; >100% pins the
       // system at max and adds mpv's software gain (CloudStream's model).
@@ -2716,10 +2762,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // Settings is built for portrait, but the player pins landscape and hides
     // the system bars — leaving that in place renders it sideways with no
     // status bar. Hand both back for the trip, then take them again on return.
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-    ]);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (_isMobile) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     if (!mounted) return;
     await Navigator.of(
       context,
@@ -2749,6 +2797,151 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _cycleFit() {
     setState(() => _fitIndex = (_fitIndex + 1) % _fits.length);
     _bumpControls(); // the top-bar zoom label reflects the new mode
+  }
+
+  void _showDesktopVolumeHud(int vol) {
+    _hudTimer?.cancel();
+    setState(() {
+      _hudVisible = true;
+      _hudIsBrightness = false;
+      _hudValue = (vol / 200.0).clamp(0.0, 1.0);
+    });
+    _hudTimer = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _hudVisible = false);
+    });
+  }
+
+  Future<void> _setDesktopVolume(int percent) async {
+    final vol = percent.clamp(0, 200);
+    _desktopMuted = vol == 0;
+    if (vol > 0) _desktopUnmuteVolume = vol;
+    if (vol > 100) {
+      await _c.setVolumeBoost(vol);
+    } else {
+      if (sl<PlaybackPrefs>().volumeBoost != 100) {
+        await sl<PlaybackPrefs>().setVolumeBoost(100);
+      }
+      await _c.player.setVolume(vol.toDouble());
+    }
+    if (mounted) _showDesktopVolumeHud(vol);
+  }
+
+  void _adjustDesktopVolume(int delta) {
+    final current = _desktopMuted
+        ? 0
+        : _c.player.state.volume.round().clamp(0, 200);
+    unawaited(_setDesktopVolume((current + delta).clamp(0, 200)));
+  }
+
+  void _toggleDesktopMute() {
+    if (_desktopMuted) {
+      final restore = _desktopUnmuteVolume > 0 ? _desktopUnmuteVolume : 100;
+      unawaited(_setDesktopVolume(restore));
+    } else {
+      final current = _c.player.state.volume.round().clamp(0, 200);
+      if (current > 0) _desktopUnmuteVolume = current;
+      _desktopMuted = true;
+      unawaited(_c.player.setVolume(0));
+      if (mounted) _showDesktopVolumeHud(0);
+    }
+  }
+
+  Future<void> _setDesktopFullscreen(bool fullscreen) async {
+    await DesktopWindow.setFullscreen(fullscreen);
+    if (!mounted) return;
+    _desktopFullscreen = fullscreen;
+    if (fullscreen &&
+        _watchPageEnabled &&
+        _presentation == PlayerPresentation.watchPage) {
+      _enterFullscreen();
+    }
+    _bumpControls();
+  }
+
+  Future<void> _toggleDesktopFullscreen() async {
+    final next = !(await DesktopWindow.isFullscreen());
+    await _setDesktopFullscreen(next);
+  }
+
+  Future<void> _handleDesktopEscape() async {
+    if (await DesktopWindow.isFullscreen()) {
+      await _setDesktopFullscreen(false);
+      return;
+    }
+    if (!mounted) return;
+    if (_presentation == PlayerPresentation.fullscreen && _watchPageEnabled) {
+      _enterWatchPage();
+      return;
+    }
+    if (_canLeaveImmediately) {
+      _leavePlayer();
+      return;
+    }
+    await Navigator.of(context).maybePop();
+  }
+
+  KeyEventResult _handleDesktopKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final isRepeat = event is KeyRepeatEvent;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) {
+      if (isRepeat) return KeyEventResult.handled;
+      unawaited(_toggleDesktopFullscreen());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (isRepeat) return KeyEventResult.handled;
+      unawaited(_handleDesktopEscape());
+      return KeyEventResult.handled;
+    }
+    if (!_ready ||
+        _remotePlayback ||
+        _loadError != null ||
+        _c.state.loadingSources ||
+        _c.state.torrentPhase != null ||
+        _c.state.error != null) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.keyK) {
+      if (isRepeat || _locked) return KeyEventResult.handled;
+      _c.togglePlay();
+      _bumpControls();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.keyJ) {
+      if (_locked) return KeyEventResult.handled;
+      _seekZone(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.keyL) {
+      if (_locked) return KeyEventResult.handled;
+      _seekZone(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      if (_locked) return KeyEventResult.handled;
+      _adjustDesktopVolume(5);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      if (_locked) return KeyEventResult.handled;
+      _adjustDesktopVolume(-5);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyM) {
+      if (isRepeat || _locked) return KeyEventResult.handled;
+      _toggleDesktopMute();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   /// A manual skip action for the detected segment at [pos].
@@ -4332,6 +4525,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final root = _buildPlayerRoot(context);
+    if (!DesktopWindow.isDesktop || _docked) return root;
+    return Focus(
+      focusNode: _desktopFocusNode,
+      autofocus: true,
+      onKeyEvent: _handleDesktopKeyEvent,
+      child: root,
+    );
+  }
+
+  Widget _buildPlayerRoot(BuildContext context) {
     // Remote mode: a small 'Play on TV' status form with retry / play here.
     if (_remotePlayback)
       return Scaffold(
@@ -4418,7 +4622,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: _leavePlayer,
                     child: Text(context.l10n.back),
                   ),
                 ],
@@ -4549,12 +4753,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         ),
                       ],
                       const SizedBox(height: 16),
-                      TextButton(
-                        onPressed: () => _c.openEpisode(state.currentIndex),
-                        child: Text(
-                          'Try again',
-                          style: AppText.body.copyWith(color: AppColors.accent),
-                        ),
+                      Wrap(
+                        spacing: 12,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () => _c.openEpisode(state.currentIndex),
+                            child: Text(
+                              'Try again',
+                              style: AppText.body.copyWith(
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _leavePlayer,
+                            child: Text(
+                              context.l10n.back,
+                              style: AppText.body.copyWith(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -4569,7 +4790,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             }
             // Passive Listener tracks raw pointers for pinch-to-zoom so it never
             // competes with the 1-finger gesture detector inside the Stack.
-            return Listener(
+            final playerStack = Listener(
               onPointerDown: _onPointerDown,
               onPointerMove: _onPointerMove,
               onPointerUp: _onPointerUp,
@@ -5186,6 +5407,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ],
               ),
             );
+            if (!DesktopWindow.isDesktop) return playerStack;
+            return MouseRegion(
+              onHover: _locked ? null : (_) => _bumpControls(),
+              child: playerStack,
+            );
           },
         ),
       ),
@@ -5212,7 +5438,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           !(_presentation == PlayerPresentation.fullscreen &&
               _watchPageEnabled) &&
           !_supportsMinimize &&
-          sl<PlaybackPrefs>().closeConfirmation == 'direct',
+          _canLeaveImmediately,
       onPopInvokedWithResult: (didPop, _) {
         AppLogger.instance.log(
           '[player-route] pop didPop=$didPop loading=${_c.state.loadingSources} '

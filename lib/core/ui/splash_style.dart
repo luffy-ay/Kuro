@@ -24,12 +24,13 @@ class SplashStyle {
   static const String _key = 'splashStyleId';
 
   /// Used when no splash choice has been saved.
-  static const String defaultId = 'bankai';
+  static const String defaultId = 'aperture';
 
   /// [defaultId] first, so the picker leads with what a fresh install wears.
   static const List<SplashStyleOption> options = [
-    SplashStyleOption(id: 'bankai', label: 'Bankai'),
+    SplashStyleOption(id: 'aperture', label: 'Aperture'),
     SplashStyleOption(id: 'wordmark', label: 'Wordmark'),
+    SplashStyleOption(id: 'minimal', label: 'Pulse'),
   ];
 
   /// Falls back to [defaultId] for anything unknown, so a build that drops an

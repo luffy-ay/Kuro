@@ -3,7 +3,7 @@ import 'core/notify/episode_alert_log.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show File, Platform;
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher, PointerDeviceKind;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
@@ -51,6 +51,8 @@ import 'core/playback/watch_history.dart';
 import 'core/profiles/viewer_profile.dart';
 import 'core/reading/read_history.dart';
 import 'core/state/active_source_cubit.dart';
+import 'core/provider/default_sources_seeder.dart';
+import 'core/provider/ecosystem_sources_seeder.dart';
 import 'core/locale/locale_controller.dart';
 import 'core/zmode/match_store.dart';
 import 'core/zmode/metadata_provider_prefs.dart';
@@ -59,6 +61,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_font_prefs.dart';
 import 'core/theme/theme_controller.dart';
+import 'core/theme/ui_style_prefs.dart';
 import 'core/tv/tv_keyboard_bridge.dart';
 import 'core/tv/tv_route_pop_guard.dart';
 import 'core/tv/tv_viewport.dart';
@@ -244,14 +247,16 @@ Future<void> main() async {
       );
       // Firebase Analytics. Guarded so a build without google-services.json (or a
       // device without Play Services) still boots — analytics just stays off.
-      try {
-        await Firebase.initializeApp().timeout(const Duration(seconds: 8));
-        Analytics.enabled = true;
-        // After initializeApp, and only if it worked — a build with no
-        // google-services.json has no Firebase to report to.
-        await CrashReports.enable();
-      } catch (e, st) {
-        AppLogger.instance.logError(e, st);
+      if (Platform.isAndroid || Platform.isIOS) {
+        try {
+          await Firebase.initializeApp().timeout(const Duration(seconds: 8));
+          Analytics.enabled = true;
+          // After initializeApp, and only if it worked — a build with no
+          // google-services.json has no Firebase to report to.
+          await CrashReports.enable();
+        } catch (e, st) {
+          AppLogger.instance.logError(e, st);
+        }
       }
       // Resolve Apple TV before Supabase / media_kit — Dart reports tvOS as iOS,
       // and the version string often has no "tvos" token, so we ask the native
@@ -648,6 +653,14 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     if (now && sl.isRegistered<HomeCubit>() && sl<HomeCubit>().state.offline) {
       unawaited(sl<HomeCubit>().load());
     }
+    if (now && !widget.bootOffline) {
+      if (sl.isRegistered<DefaultSourcesSeeder>()) {
+        unawaited(sl<DefaultSourcesSeeder>().seedIfNeeded());
+      }
+      if (sl.isRegistered<EcosystemSourcesSeeder>()) {
+        unawaited(sl<EcosystemSourcesSeeder>().seedIfNeeded());
+      }
+    }
   }
 
   /// Metadata provider changed: rows differ between AniList/MAL/TMDB/Simkl, so
@@ -673,6 +686,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ThemeController.revision.addListener(_onThemeChanged);
+    UiStylePrefs.revision.addListener(_onThemeChanged);
     // The UI font is baked into every AppText getter and into ThemeData, so a
     // change has to rebuild MaterialApp — same as an accent change.
     AppFontPrefs.revision.addListener(_onThemeChanged);
@@ -688,6 +702,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     ThemeController.revision.removeListener(_onThemeChanged);
+    UiStylePrefs.revision.removeListener(_onThemeChanged);
     AppFontPrefs.revision.removeListener(_onThemeChanged);
     LocaleController.revision.removeListener(_onLocaleChanged);
     ZModePrefs.revision.removeListener(_onStreamKindChanged);
@@ -855,6 +870,19 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
     // of onboarding + fire-and-forget so it never delays launch.
     unawaited(PushService.instance.init());
     unawaited(ContinueWidgetService.instance.init());
+    if (!widget.bootOffline &&
+        (sl.isRegistered<DefaultSourcesSeeder>() ||
+            sl.isRegistered<EcosystemSourcesSeeder>())) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        if (sl.isRegistered<DefaultSourcesSeeder>()) {
+          unawaited(sl<DefaultSourcesSeeder>().seedIfNeeded());
+        }
+        if (sl.isRegistered<EcosystemSourcesSeeder>()) {
+          unawaited(sl<EcosystemSourcesSeeder>().seedIfNeeded());
+        }
+      });
+    }
     final elapsed = DateTime.now().difference(start);
     // The intro animation is 1600ms, so anything past that is just dead
     // waiting. Give it a hair over (1700) so the logo lands, then go — used
@@ -1043,6 +1071,7 @@ class _WatchAppState extends State<WatchApp> with WidgetsBindingObserver {
       child: MaterialApp(
         title: kAppName,
         theme: buildAppTheme(),
+        scrollBehavior: const _DesktopDragScrollBehavior(),
         debugShowCheckedModeBanner: false,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -1192,4 +1221,17 @@ class _TvBootGate extends StatelessWidget {
       },
     );
   }
+}
+
+class _DesktopDragScrollBehavior extends MaterialScrollBehavior {
+  const _DesktopDragScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.invertedStylus,
+  };
 }

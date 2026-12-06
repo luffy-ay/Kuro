@@ -34,6 +34,7 @@ import '../../core/metadata/synopsis.dart';
 import '../../core/models/film.dart';
 import '../../core/mode/content_mode_cubit.dart';
 import '../../core/zmode/metadata_filters.dart';
+import '../../core/zmode/official_links.dart';
 import '../../core/zmode/zmode_module.dart';
 import '../../core/zmode/zmode_prefs.dart';
 import '../../core/theme/theme_controller.dart';
@@ -1125,6 +1126,13 @@ class _DetailViewState extends State<_DetailView>
     );
     if (!ok && mounted) _snack(context.l10n.couldNotOpenSourceSite);
   }
+
+  Future<void> _openOfficialSite(MediaDetail detail) => _openOfficialSiteFor(
+    context,
+    widget.item,
+    detail,
+    prefer: widget.prefer,
+  );
 
   /// Best-effort web URL for the title. Absolute item URLs (CloudStream/JS)
   /// pass through; Aniyomi items store a relative path, so join it onto the
@@ -3233,84 +3241,101 @@ class _DetailViewState extends State<_DetailView>
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _IconAction(
-                        icon: _inMyList
-                            ? Icons.check_rounded
-                            : Icons.add_rounded,
-                        active: _inMyList,
-                        // Reading-aware: a manga on your list is "Reading", not
-                        // "Watching". Display only — the stored status is still
-                        // WatchStatus.watching, so My List and the trackers are
-                        // untouched, and reading:false returns the plain label
-                        // unchanged for anime.
-                        label: _status == null
-                            ? context.l10n.myList
-                            : shortLabelFor(_status!, reading: isReading),
-                        tooltip: _inMyList
-                            ? context.l10n.changeStatus
-                            : context.l10n.addToMyList,
-                        onTap: () => _openListSheet(detail),
-                      ),
-                      if (Platform.isAndroid &&
-                          (_subscribed ||
-                              (!state.episodesLoading && eps.isNotEmpty)))
-                        _IconAction(
-                          icon: _subscribed
-                              ? Icons.notifications_active_rounded
-                              : Icons.notifications_none_rounded,
-                          active: _subscribed,
-                          label: context.l10n.notify,
-                          tooltip: _subscribed
-                              ? context.l10n.stopAlerts
-                              : (isReading
-                                    ? context.l10n.notifyOnNewChapters
-                                    : context.l10n.notifyOnNewEpisodes),
-                          onTap: () => _toggleSubscribe(detail),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.maxWidth,
                         ),
-                      if (_trackingAvailable(detail))
-                        _IconAction(
-                          icon: _tracked
-                              ? Icons.published_with_changes_rounded
-                              : Icons.sync_rounded,
-                          active: _tracked,
-                          label: context.l10n.tracking,
-                          tooltip: _tracked
-                              ? context.l10n.trackedEditStatusScoreProgress
-                              : context.l10n.syncStatusScoreProgress,
-                          onTap: () => _openTrackingSheet(detail),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _IconAction(
+                              icon: _inMyList
+                                  ? Icons.check_rounded
+                                  : Icons.add_rounded,
+                              active: _inMyList,
+                              // Reading-aware: a manga on your list is "Reading", not
+                              // "Watching". Display only — the stored status is still
+                              // WatchStatus.watching, so My List and the trackers are
+                              // untouched, and reading:false returns the plain label
+                              // unchanged for anime.
+                              label: _status == null
+                                  ? context.l10n.myList
+                                  : shortLabelFor(_status!, reading: isReading),
+                              tooltip: _inMyList
+                                  ? context.l10n.changeStatus
+                                  : context.l10n.addToMyList,
+                              onTap: () => _openListSheet(detail),
+                            ),
+                            if (Platform.isAndroid &&
+                                (_subscribed ||
+                                    (!state.episodesLoading && eps.isNotEmpty)))
+                              _IconAction(
+                                icon: _subscribed
+                                    ? Icons.notifications_active_rounded
+                                    : Icons.notifications_none_rounded,
+                                active: _subscribed,
+                                label: context.l10n.notify,
+                                tooltip: _subscribed
+                                    ? context.l10n.stopAlerts
+                                    : (isReading
+                                          ? context.l10n.notifyOnNewChapters
+                                          : context.l10n.notifyOnNewEpisodes),
+                                onTap: () => _toggleSubscribe(detail),
+                              ),
+                            if (_trackingAvailable(detail))
+                              _IconAction(
+                                icon: _tracked
+                                    ? Icons.published_with_changes_rounded
+                                    : Icons.sync_rounded,
+                                active: _tracked,
+                                label: context.l10n.tracking,
+                                tooltip: _tracked
+                                    ? context.l10n.trackedEditStatusScoreProgress
+                                    : context.l10n.syncStatusScoreProgress,
+                                onTap: () => _openTrackingSheet(detail),
+                              ),
+                            _IconAction(
+                              icon: Icons.ios_share_rounded,
+                              label: context.l10n.share,
+                              tooltip: context.l10n.share,
+                              onTap: () => _share(detail, sourceName),
+                            ),
+                            if (officialLinksFor(widget.item, detail).isNotEmpty)
+                              _IconAction(
+                                icon: Icons.verified_outlined,
+                                label: 'Official',
+                                tooltip: 'Open on AniList / MyAnimeList',
+                                onTap: () => _openOfficialSite(detail),
+                              ),
+                            _IconAction(
+                              icon: Icons.public_rounded,
+                              label: context.l10n.web,
+                              tooltip: context.l10n.openSourceSite,
+                              onTap: _openSourceSite,
+                            ),
+                            // Novel only — a manga chapter is images, not text, and
+                            // there's nothing to put in an EPUB.
+                            if (detail.type == ProviderType.novel)
+                              _IconAction(
+                                icon: Icons.output,
+                                label: context.l10n.epub,
+                                tooltip: context.l10n.exportAsEpub,
+                                onTap: () => showEpubExportSheet(
+                                  context,
+                                  sourceId: detail.sourceId.isNotEmpty
+                                      ? detail.sourceId
+                                      : item.sourceId,
+                                  showTitle: detail.title,
+                                  chapters: eps,
+                                ),
+                              ),
+                          ],
                         ),
-                      _IconAction(
-                        icon: Icons.ios_share_rounded,
-                        label: context.l10n.share,
-                        tooltip: context.l10n.share,
-                        onTap: () => _share(detail, sourceName),
                       ),
-                      _IconAction(
-                        icon: Icons.public_rounded,
-                        label: context.l10n.web,
-                        tooltip: context.l10n.openSourceSite,
-                        onTap: _openSourceSite,
-                      ),
-                      // Novel only — a manga chapter is images, not text, and
-                      // there's nothing to put in an EPUB.
-                      if (detail.type == ProviderType.novel)
-                        _IconAction(
-                          icon: Icons.output,
-                          label: context.l10n.epub,
-                          tooltip: context.l10n.exportAsEpub,
-                          onTap: () => showEpubExportSheet(
-                            context,
-                            sourceId: detail.sourceId.isNotEmpty
-                                ? detail.sourceId
-                                : item.sourceId,
-                            showTitle: detail.title,
-                            chapters: eps,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -3346,6 +3371,89 @@ class _DetailViewState extends State<_DetailView>
 
 /// What a detail page shows until it has loaded: the page colour and one
 /// circular loader in the middle of the whole screen.
+/// Opens the official AniList or MyAnimeList catalog page for [item]/[detail].
+/// If both IDs exist, presents a picker so either official site can be opened.
+Future<void> _openOfficialSiteFor(
+  BuildContext context,
+  MediaItem item,
+  MediaDetail detail, {
+  PreferredProvider? prefer,
+  bool isTv = false,
+}) async {
+  final preferMal =
+      prefer == PreferredProvider.mal ||
+      (prefer == null &&
+          sl.isRegistered<MetadataProviderPrefs>() &&
+          sl<MetadataProviderPrefs>().anime == AnimeProvider.mal);
+  final links = officialLinksFor(item, detail, preferMal: preferMal);
+  if (links.isEmpty) {
+    showAppToast(context, context.l10n.noWebPageForThisSource);
+    return;
+  }
+  OfficialLink? chosen;
+  if (links.length == 1) {
+    chosen = links.first;
+  } else if (isTv) {
+    chosen = await showDialog<OfficialLink>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Official page', style: AppText.headline),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final link in links)
+              ListTile(
+                leading: const Icon(Icons.open_in_new_rounded),
+                title: Text(link.label, style: AppText.body),
+                subtitle: Text(link.subtitle, style: AppText.caption),
+                onTap: () => Navigator.of(ctx).pop(link),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(ctx.l10n.cancel),
+          ),
+        ],
+      ),
+    );
+  } else {
+    chosen = await showModalBottomSheet<OfficialLink>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              title: Text('Open official page', style: AppText.headline),
+            ),
+            for (final link in links)
+              ListTile(
+                leading: const Icon(Icons.open_in_new_rounded),
+                title: Text(link.label, style: AppText.body),
+                subtitle: Text(link.subtitle, style: AppText.caption),
+                onTap: () => Navigator.of(ctx).pop(link),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+  if (chosen == null || !context.mounted) return;
+  final ok = await launchUrl(
+    chosen.uri,
+    mode: LaunchMode.externalApplication,
+  );
+  if (!ok && context.mounted) {
+    showAppToast(context, context.l10n.couldNotOpenSourceSite);
+  }
+}
+
 class _DetailLoading extends StatelessWidget {
   const _DetailLoading();
 

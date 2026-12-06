@@ -123,4 +123,22 @@ Second line
     expect(publicSubtitleExtension('/private/subs/en.ass'), '.ass');
     expect(publicSubtitleExtension('/private/subs/en.srt'), '.srt');
   });
+
+  test('handles Windows backslash paths and drive-letter casing', () {
+    expect(
+      shouldExportSubtitleSidecars(
+        videoPath: r'c:\Users\Ayush\Documents\Kuro\Show\E1.mp4',
+        privateStorageRoot: r'C:\Users\Ayush\Documents',
+      ),
+      isFalse,
+    );
+    expect(
+      externalSubtitleDestination(
+        videoPath: r'd:\Videos\Kuro\Show\E1.mp4',
+        privateStorageRoot: r'C:\Users\Ayush\Documents',
+        locationUri: r'D:\Videos',
+      ),
+      ExternalSubtitleDestination.besideVideo,
+    );
+  });
 }

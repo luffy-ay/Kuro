@@ -148,6 +148,7 @@ void _driftGuard() {
       'search_history': 'transient',
       'content_mode': 'restored per device',
       'home_cache': 'cache',
+      'stremio_home_cache': 'cache',
     };
 
     test('every settings box is either backed up or explicitly excluded', () {

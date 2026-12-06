@@ -64,6 +64,8 @@ import '../playback/title_prefs.dart';
 import '../playback/watch_history.dart';
 import '../provider/cf_clearance_store.dart';
 import '../provider/cloudstream_provider.dart';
+import '../provider/default_sources_seeder.dart';
+import '../provider/ecosystem_sources_seeder.dart';
 import '../provider/provider_downloader.dart';
 import '../provider/provider_manager.dart';
 import '../share/open_link_service.dart';
@@ -89,6 +91,7 @@ import '../zmode/zmode_ids.dart';
 import '../zmode/zmode_prefs.dart';
 import '../theme/app_font_prefs.dart';
 import '../theme/theme_controller.dart';
+import '../theme/ui_style_prefs.dart';
 import '../metadata/episode_metadata_service.dart';
 import '../metadata/metadata_enrichment.dart';
 import '../metadata/people_service.dart';
@@ -488,6 +491,7 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   sl.registerSingleton<ReaderOverrideStore>(ReaderOverrideStore());
   // Apply the saved accent colour before the first frame (default = coral).
   await ThemeController.init();
+  await UiStylePrefs.init();
   // Before the first frame: applying it later would paint one font and swap.
   await AppFontPrefs.init();
   await LocaleController.init();
@@ -900,11 +904,26 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
     await manager.loadExtractor(extractorId: ex, jsSource: js);
   }
 
-  // The app ships with NO built-in providers — every source comes from a repo
-  // (the Zangetsu repo is installed on first launch via onboarding). Drop any
-  // legacy `bundled://` entries left by older installs, then load the
-  // repo-installed providers persisted from previous launches.
-  await registry.purgeBundled();
+  // Drop legacy bundled entries that are no longer shipped, while preserving
+  // the bundled `allanime` starter provider so fresh or offline installs always
+  // have a working anime source immediately on boot.
+  await registry.purgeBundled(keepIds: const {'allanime'});
+  final hasRepoAllAnime = registry.getAllInstalled().any(
+    (e) => e.name == 'allanime' && !e.isBundled,
+  );
+  if (!hasRepoAllAnime) {
+    try {
+      final allanimeJs = await rootBundle.loadString('providers/allanime.js');
+      await registry.installFromBundled(
+        name: 'allanime',
+        jsSource: allanimeJs,
+        displayName: 'AllAnime',
+        sourceType: 'anime',
+      );
+    } catch (e) {
+      debugPrint('[boot] bundled starter allanime skipped: $e');
+    }
+  }
   // Load repo-installed JS providers into the runtime. Bounded so a provider
   // whose JS HANGS (flutter_js can deadlock) can't trap the splash — the
   // reported "stuck on the splash for minutes":
@@ -1313,6 +1332,46 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
         : StreamKind.anime;
     sl<HomeCubit>().rememberStreamKindRows(streamKind, rows);
   };
+
+  // Auto-seeds the default Zangetsu JS provider repo on first launch off the
+  // splash critical path so users can stream out of the box without pasting a
+  // repository URL manually.
+  sl.registerSingleton<DefaultSourcesSeeder>(
+    DefaultSourcesSeeder(
+      repos: repos,
+      registry: registry,
+      prefsBox: Hive.box(ActiveSourceCubit.boxName),
+      profiles: profileSources,
+      defaultSourceIds: kDefaultZangetsuSourceIds,
+      includeNsfw: () =>
+          sl.isRegistered<PlaybackPrefs>() && sl<PlaybackPrefs>().nsfwSources,
+      onSeeded: () {
+        onProviderLoadFinished();
+        if (sl.isRegistered<ContentModeCubit>()) {
+          sl<ContentModeCubit>().ensureSourceForMode();
+        }
+      },
+    ),
+  );
+
+  // Auto-seeds curated Mangayomi, LNReader, and Stremio sources on first
+  // launch off the splash critical path.
+  sl.registerSingleton<EcosystemSourcesSeeder>(
+    EcosystemSourcesSeeder(
+      mangayomi: mangayomiManager,
+      lnreader: lnrManager,
+      stremio: stremioManager,
+      prefsBox: Hive.box(ActiveSourceCubit.boxName),
+      profiles: profileSources,
+      includeNsfw: () =>
+          sl.isRegistered<PlaybackPrefs>() && sl<PlaybackPrefs>().nsfwSources,
+      onSeeded: () {
+        if (sl.isRegistered<ContentModeCubit>()) {
+          sl<ContentModeCubit>().ensureSourceForMode();
+        }
+      },
+    ),
+  );
 
   // Guarded CloudStream boot step — load the installed .cs3 plugins OFF the
   // splash path (see the note where csManager is registered) so startup is

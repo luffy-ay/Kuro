@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../../core/app_config.dart';
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
 import '../../core/stremio/stremio_poster_shape.dart';
@@ -50,7 +51,6 @@ import '../../core/zmode/zmode_prefs.dart';
 import '../../l10n/l10n.dart';
 import '../../core/announce/announcement.dart';
 import '../announce/announcement_sheet.dart';
-import '../community/community_sheet.dart';
 import '../downloads/downloads_screen.dart';
 import '../notify/subscriptions_screen.dart';
 import '../reader/manga_reader_screen.dart';
@@ -242,7 +242,6 @@ class _HomeViewState extends State<_HomeView> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await maybeShowUpdateDialog(context);
-      if (mounted) await maybeShowCommunitySheet(context);
       if (mounted) await maybeShowAnnouncement(context);
     });
     _checkSourceUpdates();
@@ -922,7 +921,7 @@ class _HomeViewState extends State<_HomeView> {
           final splitHeader = constraints.maxWidth < 520;
           final brand = edgeBanner
               ? IconButton(
-                  tooltip: 'Zangetsu',
+                  tooltip: kAppName,
                   onPressed: () => _openHomeCataloguePicker(),
                   icon: Image.asset(
                     'assets/icon/logo_mark.png',

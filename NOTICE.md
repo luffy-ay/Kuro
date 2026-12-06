@@ -1,12 +1,25 @@
-Zangetsu
+Kuro (Windows Desktop Fork)
+Copyright (C) 2026 Contributors to Kuro
+Derived from Zangetsu
 Copyright (C) 2026 Krishna Vishwakarma (https://github.com/Spyou)
+
+Modification Notice (GPL-3.0 Section 5(a) & Section 7 Additional Terms):
+This repository is an unofficial, independent Windows PC fork derived from
+Spyou/Zangetsu (https://github.com/Spyou/Zangetsu), modified in 2026 to add a
+native Win32/Flutter desktop runner (`windows/`), borderless fullscreen & mouse
+interaction support, the Kuro visual identity (`KuroMark`, `ApertureSplash`,
+Obsidian & Ember theme defaults), and live desktop UI customization
+(`UiStylePrefs`, `DesktopSideRail`, `DesktopTopBar`). It is distinct from and
+not endorsed or supported by the upstream Zangetsu project.
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License version 3.0 (GPL-3.0) as published
-by the Free Software Foundation. See the LICENSE file for the full text.
+by the Free Software Foundation, subject to the Section 7 Additional Terms in
+LICENSE. See the LICENSE file for the full text.
 
-The vast majority of this project is original work. The notices below cover the
-third-party code it incorporates, and the licenses that apply to those parts.
+The vast majority of the upstream core is original work by Spyou and Zangetsu
+contributors. The notices below cover third-party code incorporated across
+the project and the licenses that apply to those parts.
 
 ────────────────────────────────────────────────────────────────────────────
 Third-party components

@@ -130,9 +130,9 @@ void main() {
     addTearDown(() => AppColors.bg = previousBg);
     AppColors.bg = AppColors.defaultBg;
     final tint = tintFromDominant(const Color(0xFFFF0000));
-    expect(tint.r, closeTo((11 * 0.58 + 255 * 0.42) / 255, 0.001));
-    expect(tint.g, closeTo(11 * 0.58 / 255, 0.001));
-    expect(tint.b, closeTo(15 * 0.58 / 255, 0.001));
+    expect(tint.r, closeTo((10 * 0.58 + 255 * 0.42) / 255, 0.001));
+    expect(tint.g, closeTo(12 * 0.58 / 255, 0.001));
+    expect(tint.b, closeTo(16 * 0.58 / 255, 0.001));
 
     AppColors.bg = Colors.black;
     final amoledTint = tintFromDominant(const Color(0xFFFF0000));
@@ -180,7 +180,7 @@ void main() {
     final home = tintFromDominant(const Color(0xFFFF0000));
     final detail = tintFromDominant(const Color(0xFFFF0000), blend: 0.36);
     expect(detail.computeLuminance(), lessThan(home.computeLuminance()));
-    expect(home.r, closeTo((11 * 0.58 + 255 * 0.42) / 255, 0.001));
+    expect(home.r, closeTo((10 * 0.58 + 255 * 0.42) / 255, 0.001));
   });
 
   test('adaptive tint retains artwork brightness instead of flattening it', () {

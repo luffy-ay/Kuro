@@ -7,7 +7,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/platform/desktop_window.dart';
 
 import '../../core/reading/reader_image_budget.dart';
 import '../../core/reading/crop_borders.dart';
@@ -331,6 +334,9 @@ class _MangaReaderScreenState extends State<MangaReaderScreen>
 
   @override
   void dispose() {
+    if (_desktopFullscreen) {
+      unawaited(DesktopWindow.setFullscreen(false));
+    }
     // Same ordering as NovelReaderScreen: capture the final position before
     // any controller it depends on is disposed. Paged mode's _pageIndex is
     // already current (set on every settled onPageChanged); vertical mode's
@@ -2105,11 +2111,114 @@ class _MangaReaderScreenState extends State<MangaReaderScreen>
     _doubleTapZoomAnimation = null;
   }
 
+  bool _desktopFullscreen = false;
+
+  Future<void> _toggleDesktopFullscreen() async {
+    final next = !(await DesktopWindow.isFullscreen());
+    await DesktopWindow.setFullscreen(next);
+    if (mounted) _desktopFullscreen = next;
+  }
+
+  Future<void> _handleDesktopEscape() async {
+    if (await DesktopWindow.isFullscreen()) {
+      await DesktopWindow.setFullscreen(false);
+      if (mounted) _desktopFullscreen = false;
+      return;
+    }
+    if (!mounted) return;
+    if (_chromeVisible) {
+      _toggleChrome();
+      return;
+    }
+    await Navigator.of(context).maybePop();
+  }
+
+  KeyEventResult _handleDesktopKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final isRepeat = event is KeyRepeatEvent;
+    final key = event.logicalKey;
+    final dir = _effectiveDirection(sl<ReaderPrefs>());
+    final vertical = dir == 'vertical';
+    final rtl = dir == 'rtl';
+
+    if (key == LogicalKeyboardKey.keyM && !isRepeat) {
+      _toggleChrome();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) &&
+        !isRepeat) {
+      unawaited(_toggleDesktopFullscreen());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape && !isRepeat) {
+      unawaited(_handleDesktopEscape());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft && !isRepeat) {
+      _runReaderAction(ReaderAction.prevChapter);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight && !isRepeat) {
+      _runReaderAction(ReaderAction.nextChapter);
+      return KeyEventResult.handled;
+    }
+    if (vertical) {
+      if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
+        _runReaderAction(ReaderAction.scrollUp);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.pageDown ||
+          key == LogicalKeyboardKey.space) {
+        _runReaderAction(ReaderAction.scrollDown);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowLeft && !isRepeat) {
+        _runReaderAction(ReaderAction.prevChapter);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowRight && !isRepeat) {
+        _runReaderAction(ReaderAction.nextChapter);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (_pageController.hasClients) {
+        _runReaderAction(rtl ? ReaderAction.nextPage : ReaderAction.prevPage);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (_pageController.hasClients) {
+        _runReaderAction(rtl ? ReaderAction.prevPage : ReaderAction.nextPage);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageUp || key == LogicalKeyboardKey.arrowUp) {
+      if (_pageController.hasClients) _runReaderAction(ReaderAction.prevPage);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.space) {
+      if (_pageController.hasClients) _runReaderAction(ReaderAction.nextPage);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = sl<ReaderPrefs>();
     final pageTotal = _activeSpreads()?.length ?? _pages?.length ?? 0;
-    return Scaffold(
+    final scaffold = Scaffold(
       backgroundColor: readerBgColor(prefs.mangaBackground),
       body: Stack(
         children: [
@@ -2156,6 +2265,12 @@ class _MangaReaderScreenState extends State<MangaReaderScreen>
             ),
         ],
       ),
+    );
+    if (!DesktopWindow.isDesktop) return scaffold;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleDesktopKeyEvent,
+      child: scaffold,
     );
   }
 

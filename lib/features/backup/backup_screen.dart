@@ -11,6 +11,7 @@ import '../../core/backup/backup_cloud.dart';
 import '../../core/backup/backup_file.dart';
 import '../../core/backup/backup_payload.dart';
 import '../../core/backup/backup_service.dart';
+import '../../core/download/download_prefs.dart' show formatAppDownloadLabel;
 import '../../core/di/injector.dart';
 import '../../core/profiles/profile_lock_store.dart';
 import '../../core/profiles/profile_lock_remote.dart';
@@ -129,7 +130,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 ? context
                       .l10n
                       .couldnTSaveTheBackupFileStoragePermissionMayBeNeeded
-                : context.l10n.savedToDownloadsZangetsu,
+                : formatAppDownloadLabel(context.l10n.savedToDownloadsZangetsu),
           ),
         ),
       );

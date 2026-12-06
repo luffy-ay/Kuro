@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -55,10 +56,12 @@ class _DrmPlayerScreenState extends State<DrmPlayerScreen> {
   void initState() {
     super.initState();
     _current = widget.initial;
-    SystemChrome.setPreferredOrientations(
-      PlaybackPrefs.orientationLockFor(sl<PlaybackPrefs>().playerOrientation),
-    );
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (Platform.isAndroid || Platform.isIOS) {
+      SystemChrome.setPreferredOrientations(
+        PlaybackPrefs.orientationLockFor(sl<PlaybackPrefs>().playerOrientation),
+      );
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
     WakelockPlus.enable();
   }
 
@@ -67,8 +70,10 @@ class _DrmPlayerScreenState extends State<DrmPlayerScreen> {
     _hideTimer?.cancel();
     _c?.dispose();
     WakelockPlus.disable();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    if (Platform.isAndroid || Platform.isIOS) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    }
     super.dispose();
   }
 

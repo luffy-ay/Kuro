@@ -8,6 +8,7 @@ import '../../core/mode/content_mode.dart';
 import '../../core/mode/content_mode_cubit.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
+import '../../core/theme/ui_style_prefs.dart';
 import '../../core/ui/nav_prefs.dart';
 import '../../core/ui/liquid_nav_glass.dart';
 import '../../core/ui/settings_widgets.dart';
@@ -160,9 +161,45 @@ class _NavTabsScreenState extends State<NavTabsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
         children: [
+          if (UiStylePrefs.isDesktop) ...[
+            SettingsSectionLabel('Desktop layout', first: true),
+            SettingsCard(
+              children: [
+                for (final mode in DesktopNavMode.values)
+                  SettingsTile(
+                    icon: switch (mode) {
+                      DesktopNavMode.sidebar => Icons.view_sidebar_outlined,
+                      DesktopNavMode.dock => Icons.dock_rounded,
+                      DesktopNavMode.topBar => Icons.view_agenda_outlined,
+                    },
+                    title: mode.label,
+                    subtitle: switch (mode) {
+                      DesktopNavMode.sidebar =>
+                        'Collapsible navigation rail on the left edge',
+                      DesktopNavMode.dock => 'Floating capsule bar at the bottom',
+                      DesktopNavMode.topBar =>
+                        'Compact horizontal navigation header on top',
+                    },
+                    trailing: Icon(
+                      UiStylePrefs.desktopNavMode == mode
+                          ? Icons.radio_button_checked_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: UiStylePrefs.desktopNavMode == mode
+                          ? AppColors.accent
+                          : AppColors.textTertiary,
+                    ),
+                    onTap: () async {
+                      await UiStylePrefs.setDesktopNavMode(mode);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           _preview(),
           const SizedBox(height: 4),
-          SettingsSectionLabel('Navigation style', first: true),
+          SettingsSectionLabel('Navigation style', first: !UiStylePrefs.isDesktop),
           SettingsCard(
             children: [
               for (final style in NavBarStyle.values)

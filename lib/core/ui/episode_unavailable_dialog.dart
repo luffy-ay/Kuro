@@ -31,8 +31,10 @@ Future<bool> showEpisodeUnavailable(
     builder: (ctx) => Dialog(
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -78,6 +80,7 @@ Future<bool> showEpisodeUnavailable(
           ],
         ),
       ),
+      ),
     ),
   );
   return out ?? false;
@@ -105,8 +108,10 @@ Future<bool> showPlaybackDeadEnd(BuildContext context, String message) async {
     builder: (ctx) => Dialog(
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -145,6 +150,7 @@ Future<bool> showPlaybackDeadEnd(BuildContext context, String message) async {
             ),
           ],
         ),
+      ),
       ),
     ),
   );

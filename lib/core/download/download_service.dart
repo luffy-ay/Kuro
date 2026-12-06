@@ -23,7 +23,7 @@ class DownloadService {
   static FlutterBackgroundService get instance => _service;
 
   static const String channelId = 'zangetsu_downloads';
-  static const String sharedDir = 'Zangetsu';
+  static const String sharedDir = kDownloadAppFolder;
   static const String resultsDirName = '.results';
 
   /// Configure the service once at app start (does not start it).

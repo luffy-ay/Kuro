@@ -16,6 +16,7 @@ import '../logging/app_logger.dart';
 import '../models/episode.dart';
 import '../models/video_source.dart';
 import '../platform/apple_tv.dart';
+import '../platform/app_paths.dart';
 import '../repository/catalogue_repository.dart';
 import '../torrent/torrent_download_service.dart';
 import '../torrent/torrent_prefs.dart';
@@ -59,7 +60,7 @@ class DownloadManager extends ChangeNotifier {
   final Map<String, TorrentDownloadProgress> torrentProgress = {};
 
   static const String boxName = 'downloads';
-  static const String _sharedDir = 'Zangetsu';
+  static const String _sharedDir = kDownloadAppFolder;
 
   /// When a source clearly supplies both cuts, keep only the selected one.
   /// Single-cut and unlabelled lists stay untouched; language tracks on a
@@ -89,12 +90,20 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Box<Map> get _box => Hive.box<Map>(boxName);
+  bool get _usesDesktopDownloads => !(Platform.isAndroid || Platform.isIOS);
   FileDownloader? _dl;
   FileDownloader get _fileDownloader => _dl ??= FileDownloader();
   // Throttles direct-file (MP4) downloads to the "Parallel downloads" setting.
   // background_downloader runs enqueued tasks concurrently, so without this the
   // limit was silently HLS-only. The queue holds extras until a slot frees.
   final MemoryTaskQueue _mp4Queue = MemoryTaskQueue();
+  final Map<String, CancelToken> _desktopCancelTokens = {};
+  final Set<String> _desktopActiveDirect = {};
+  final Set<String> _desktopActiveHls = {};
+  final List<({DownloadRecord rec, VideoSource source})> _desktopPendingDirect =
+      [];
+  final List<({DownloadRecord rec, VideoSource source})> _desktopPendingHls =
+      [];
   // Small HTTP client for fetching subtitle sidecar files (they're tiny, so a
   // direct GET in the UI isolate beats threading them through the downloaders).
   final Dio _dio = Dio(
@@ -120,10 +129,22 @@ class DownloadManager extends ChangeNotifier {
       final r = DownloadRecord.fromMap(raw);
       _records[r.id] = r;
     }
-    // background_downloader persists to Application Support, which tvOS cannot
-    // create — constructing FileDownloader there logs errors and can stall boot.
-    if (isAppleTv) {
-      _listenTorrentDownloads();
+    // background_downloader has no desktop or tvOS plugin — constructing
+    // FileDownloader there logs errors or throws MissingPluginException.
+    if (isAppleTv || _usesDesktopDownloads) {
+      if (_usesDesktopDownloads) {
+        for (final rec in _records.values.toList()) {
+          if (rec.isActive) {
+            _put(
+              rec.copyWith(
+                status: DownloadStatus.failed,
+                error: () => 'Interrupted when app closed',
+              ),
+            );
+          }
+        }
+      }
+      if (Platform.isAndroid) _listenTorrentDownloads();
       return;
     }
     final dl = _fileDownloader;
@@ -184,6 +205,11 @@ class DownloadManager extends ChangeNotifier {
   /// ones spawning (running downloads are never interrupted).
   void setParallel(int n) {
     final v = n.clamp(DownloadPrefs.parallelMin, DownloadPrefs.parallelMax);
+    if (_usesDesktopDownloads) {
+      _pumpDesktopDirectQueue();
+      _pumpDesktopHlsQueue();
+      return;
+    }
     _mp4Queue.maxConcurrent = v;
     // The queue only re-checks on add/finish, not when maxConcurrent changes —
     // so nudge it, otherwise raising the limit wouldn't start queued downloads
@@ -483,9 +509,11 @@ class DownloadManager extends ChangeNotifier {
     int? malId,
   }) async {
     // Best-effort notification permission so the progress notification shows.
-    try {
-      await Permission.notification.request();
-    } catch (_) {}
+    if (Platform.isAndroid || Platform.isIOS) {
+      try {
+        await Permission.notification.request();
+      } catch (_) {}
+    }
 
     // First-episode-first: dispatch in (season, number) order so E1 resolves +
     // starts before later episodes, regardless of selection order upstream.
@@ -552,9 +580,11 @@ class DownloadManager extends ChangeNotifier {
     int? malId,
     List<VideoSource> fallbacks = const [],
   }) async {
-    try {
-      await Permission.notification.request();
-    } catch (_) {}
+    if (Platform.isAndroid || Platform.isIOS) {
+      try {
+        await Permission.notification.request();
+      } catch (_) {}
+    }
     // Carry the outgoing file on the new record so it survives a restart —
     // in memory it was lost if the app died mid re-download, stranding the old
     // file for good. A previous supersededPath wins if this record never got a
@@ -720,6 +750,10 @@ class DownloadManager extends ChangeNotifier {
     // Save any soft subtitles this source advertises, in parallel with the
     // video (they're tiny and best-effort — never block or fail the download).
     unawaited(_fetchSubtitles(rec, source));
+    if (_usesDesktopDownloads) {
+      await _enqueueDesktopTaskFor(rec, source);
+      return;
+    }
     if (_isHls(source)) {
       await _startHlsDownload(rec, source);
       return;
@@ -786,6 +820,268 @@ class DownloadManager extends ChangeNotifier {
     _put(rec.copyWith(status: DownloadStatus.queued, progress: 0));
     notifyListeners();
     _mp4Queue.add(task);
+  }
+
+  Future<void> _enqueueDesktopTaskFor(
+    DownloadRecord rec,
+    VideoSource source,
+  ) async {
+    if (isTorrentSource(source)) {
+      _put(
+        rec.copyWith(
+          status: DownloadStatus.unsupported,
+          error: () => 'Torrent downloads are not supported on desktop',
+        ),
+      );
+      notifyListeners();
+      return;
+    }
+    _put(rec.copyWith(status: DownloadStatus.queued, progress: 0));
+    notifyListeners();
+    if (_isHls(source)) {
+      _desktopPendingHls.removeWhere((e) => e.rec.id == rec.id);
+      _desktopPendingHls.add((rec: rec, source: source));
+      _pumpDesktopHlsQueue();
+    } else {
+      _desktopPendingDirect.removeWhere((e) => e.rec.id == rec.id);
+      _desktopPendingDirect.add((rec: rec, source: source));
+      _pumpDesktopDirectQueue();
+    }
+  }
+
+  Future<Directory> _desktopShowDir(String showTitle) async {
+    final safeShow = _safe(showTitle);
+    final base = await desktopDownloadsRoot(
+      customLocation: _downloadPrefs.locationUri,
+      keepPrivate: _downloadPrefs.keepPrivate,
+    );
+    final dir = Directory(
+      '${base.path}${Platform.pathSeparator}$_sharedDir${Platform.pathSeparator}$safeShow',
+    );
+    await dir.create(recursive: true);
+    return dir;
+  }
+
+  void _pumpDesktopDirectQueue() {
+    if (!_usesDesktopDownloads) return;
+    final maxConc = _downloadPrefs.parallelDownloads;
+    while (_desktopActiveDirect.length < maxConc &&
+        _desktopPendingDirect.isNotEmpty) {
+      final next = _desktopPendingDirect.removeAt(0);
+      if (_isCanceled(next.rec.id)) continue;
+      _desktopActiveDirect.add(next.rec.id);
+      unawaited(
+        _runDesktopDirectDownload(next.rec, next.source).whenComplete(() {
+          _desktopActiveDirect.remove(next.rec.id);
+          _pumpDesktopDirectQueue();
+        }),
+      );
+    }
+  }
+
+  void _pumpDesktopHlsQueue() {
+    if (!_usesDesktopDownloads) return;
+    final maxConc = _downloadPrefs.parallelDownloads;
+    while (_desktopActiveHls.length < maxConc &&
+        _desktopPendingHls.isNotEmpty) {
+      final next = _desktopPendingHls.removeAt(0);
+      if (_isCanceled(next.rec.id)) continue;
+      _desktopActiveHls.add(next.rec.id);
+      unawaited(
+        _runDesktopHlsDownload(next.rec, next.source).whenComplete(() {
+          _desktopActiveHls.remove(next.rec.id);
+          _pumpDesktopHlsQueue();
+        }),
+      );
+    }
+  }
+
+  Future<void> _runDesktopDirectDownload(
+    DownloadRecord rec,
+    VideoSource source,
+  ) async {
+    final token = CancelToken();
+    _desktopCancelTokens[rec.id] = token;
+    String? outPath;
+    try {
+      final dir = await _desktopShowDir(rec.showTitle);
+      final filename =
+          '${_safe(rec.showTitle)}_E${rec.episodeNumber?.toInt() ?? ''}'
+          '_${_safe(rec.quality)}${_ext(source.url)}';
+      outPath = '${dir.path}${Platform.pathSeparator}$filename';
+      final partial = File(outPath);
+      if (await partial.exists()) await partial.delete();
+
+      _put(rec.copyWith(status: DownloadStatus.downloading, progress: 0));
+      notifyListeners();
+
+      var lastEmitMs = 0;
+      final response = await _dio.download(
+        source.url,
+        outPath,
+        cancelToken: token,
+        options: Options(headers: source.headers),
+        onReceiveProgress: (received, total) {
+          if (_isCanceled(rec.id)) return;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (now - lastEmitMs < 250 && received != total) return;
+          lastEmitMs = now;
+          final progress = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+          final current = _records[rec.id] ?? rec;
+          if (current.status == DownloadStatus.canceled) return;
+          _put(
+            current.copyWith(
+              status: DownloadStatus.downloading,
+              progress: progress,
+              bytesTotal: total > 0 ? total : null,
+            ),
+          );
+          notifyListeners();
+        },
+      );
+
+      if (_isCanceled(rec.id)) {
+        try {
+          if (await partial.exists()) await partial.delete();
+        } catch (_) {}
+        return;
+      }
+
+      final ct = (response.headers.value(Headers.contentTypeHeader) ?? '')
+          .toLowerCase();
+      final looksHtml = ct.contains('html') || ct.startsWith('text/');
+      final size = await partial.exists() ? await partial.length() : 0;
+      if (looksHtml || (size > 0 && size < 524288)) {
+        try {
+          if (await partial.exists()) await partial.delete();
+        } catch (_) {}
+        if (await _tryNext(rec)) return;
+        _put(
+          rec.copyWith(
+            status: DownloadStatus.failed,
+            error: () =>
+                'That server returned a web page, not a video — '
+                'try a different server',
+          ),
+        );
+        notifyListeners();
+        return;
+      }
+
+      _candidates.remove(rec.id);
+      await _markDone(rec, outPath);
+      notifyListeners();
+    } catch (e) {
+      if (outPath != null) {
+        try {
+          final f = File(outPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+      }
+      if (_isCanceled(rec.id)) return;
+      if (e is DioException && CancelToken.isCancel(e)) {
+        return;
+      }
+      AppLogger.instance.log(
+        '[download] desktop direct failed — ${rec.showTitle} · '
+        '${rec.episodeTitle}: $e',
+        level: 'E',
+      );
+      if (await _tryNext(rec)) return;
+      _put(
+        rec.copyWith(
+          status: DownloadStatus.failed,
+          error: () => 'Download failed',
+        ),
+      );
+      notifyListeners();
+    } finally {
+      if (identical(_desktopCancelTokens[rec.id], token)) {
+        _desktopCancelTokens.remove(rec.id);
+      }
+    }
+  }
+
+  Future<void> _runDesktopHlsDownload(
+    DownloadRecord rec,
+    VideoSource source,
+  ) async {
+    try {
+      final dir = await _desktopShowDir(rec.showTitle);
+      final safeShow = _safe(rec.showTitle);
+      final outPath =
+          '${dir.path}${Platform.pathSeparator}'
+          '${safeShow}_E${rec.episodeNumber?.toInt() ?? ''}'
+          '_${_safe(rec.quality)}.ts';
+      _put(rec.copyWith(status: DownloadStatus.downloading, progress: 0));
+      notifyListeners();
+
+      var lastEmitMs = 0;
+      final failReason = await HlsDownloader(_dio).download(
+        url: source.url,
+        headers: source.headers ?? const <String, String>{},
+        outputPath: outPath,
+        preferredQuality: rec.quality,
+        connections: _downloadPrefs.connectionsPerDownload,
+        canceled: () => _isCanceled(rec.id),
+        onProgress: (progress) {
+          if (_isCanceled(rec.id)) return;
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (now - lastEmitMs < 250 && progress < 1.0) return;
+          lastEmitMs = now;
+          final current = _records[rec.id] ?? rec;
+          if (current.status == DownloadStatus.canceled) return;
+          _put(
+            current.copyWith(
+              status: DownloadStatus.downloading,
+              progress: progress.clamp(0.0, 1.0),
+            ),
+          );
+          notifyListeners();
+        },
+      );
+      if (_isCanceled(rec.id)) {
+        try {
+          final f = File(outPath);
+          if (await f.exists()) await f.delete();
+        } catch (_) {}
+        return;
+      }
+      if (failReason != null) {
+        AppLogger.instance.log(
+          '[download] desktop HLS failed — ${rec.showTitle} · '
+          '${rec.episodeTitle}: $failReason',
+          level: 'E',
+        );
+        if (await _tryNext(rec)) return;
+        _put(
+          rec.copyWith(
+            status: DownloadStatus.failed,
+            error: () => failReason,
+          ),
+        );
+        notifyListeners();
+        return;
+      }
+      _candidates.remove(rec.id);
+      await _markDone(rec, outPath);
+      notifyListeners();
+    } catch (e) {
+      if (_isCanceled(rec.id)) return;
+      AppLogger.instance.log(
+        '[download] desktop HLS error — ${rec.showTitle} · '
+        '${rec.episodeTitle}: $e',
+        level: 'E',
+      );
+      if (await _tryNext(rec)) return;
+      _put(
+        rec.copyWith(
+          status: DownloadStatus.failed,
+          error: () => 'HLS download failed',
+        ),
+      );
+      notifyListeners();
+    }
   }
 
   /// Hand an HLS source to the foreground-service isolate so it downloads in
@@ -1226,8 +1522,12 @@ class DownloadManager extends ChangeNotifier {
         }
 
         String? publicPath;
-        if (destination == ExternalSubtitleDestination.besideVideo) {
-          final target = File('${File(videoPath).parent.path}/$filename');
+        if (destination == ExternalSubtitleDestination.besideVideo ||
+            (_usesDesktopDownloads &&
+                destination == ExternalSubtitleDestination.sharedDownloads)) {
+          final target = File(
+            '${File(videoPath).parent.path}${Platform.pathSeparator}$filename',
+          );
           try {
             if (await target.exists()) await target.delete();
             publicPath = (await staged.copy(target.path)).path;
@@ -1328,6 +1628,10 @@ class DownloadManager extends ChangeNotifier {
   // ── Controls ───────────────────────────────────────────────────────────────
 
   Future<void> pause(DownloadRecord rec) async {
+    if (_usesDesktopDownloads) {
+      await cancel(rec);
+      return;
+    }
     if (rec.isTorrent) {
       try {
         await _torrentSvc.pause(rec.id);
@@ -1341,6 +1645,10 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> resume(DownloadRecord rec) async {
+    if (_usesDesktopDownloads) {
+      await retry(rec);
+      return;
+    }
     if (rec.isTorrent) {
       try {
         await _torrentSvc.resume(rec.id);
@@ -1386,6 +1694,13 @@ class DownloadManager extends ChangeNotifier {
       _tasks.remove(rec.id);
       return;
     }
+    if (_usesDesktopDownloads) {
+      _desktopPendingDirect.removeWhere((e) => e.rec.id == rec.id);
+      _desktopPendingHls.removeWhere((e) => e.rec.id == rec.id);
+      _desktopCancelTokens.remove(rec.id)?.cancel('Canceled');
+      _tasks.remove(rec.id);
+      return;
+    }
     _mp4Queue.removeTasksWithIds([rec.id]); // drop it if still waiting in line
     try {
       await _fileDownloader.cancelTaskWithId(
@@ -1425,18 +1740,24 @@ class DownloadManager extends ChangeNotifier {
       } catch (_) {}
       torrentProgress.remove(rec.id);
     }
-    try {
-      await _fileDownloader.cancelTaskWithId(rec.id);
-    } catch (_) {}
-    if (!isAppleTv) {
+    if (_usesDesktopDownloads) {
+      _desktopPendingDirect.removeWhere((e) => e.rec.id == rec.id);
+      _desktopPendingHls.removeWhere((e) => e.rec.id == rec.id);
+      _desktopCancelTokens.remove(rec.id)?.cancel('Deleted');
+    } else {
       try {
-        await (await DownloadService.jobJournal()).remove(rec.id);
+        await _fileDownloader.cancelTaskWithId(rec.id);
       } catch (_) {}
-      try {
-        DownloadService.instance.invoke('cancel', {
-          'id': rec.id,
-        }); // stop HLS job
-      } catch (_) {}
+      if (!isAppleTv) {
+        try {
+          await (await DownloadService.jobJournal()).remove(rec.id);
+        } catch (_) {}
+        try {
+          DownloadService.instance.invoke('cancel', {
+            'id': rec.id,
+          }); // stop HLS job
+        } catch (_) {}
+      }
     }
     _tasks.remove(rec.id);
     // Remove any saved subtitle sidecar files too.
@@ -1781,7 +2102,7 @@ class DownloadManager extends ChangeNotifier {
         try {
           if (await f.exists()) await f.delete();
         } catch (_) {}
-        if (await f.exists()) {
+        if (await f.exists() && !_usesDesktopDownloads) {
           try {
             await _fileDownloader.uri.deleteFile(f.uri);
           } catch (_) {}

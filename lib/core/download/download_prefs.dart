@@ -1,6 +1,16 @@
 import 'package:hive/hive.dart';
 import 'package:watch_app/core/hive/safe_box.dart';
 
+import '../app_config.dart';
+
+/// Shared subfolder name inside the user's Downloads / custom drive folder.
+const String kDownloadAppFolder = kAppName;
+
+/// Normalizes localized `Downloads › Zangetsu` fallbacks to the active brand.
+String formatAppDownloadLabel(String localized) => localized
+    .replaceAll('Zangetsu', kDownloadAppFolder)
+    .replaceAll('斬月', kDownloadAppFolder);
+
 /// Whether a stored download path is a SAF content:// URI (vs a plain file
 /// path). Used to route delete through UriUtils instead of dart:io File.
 bool isUriPath(String path) => path.startsWith('content://');
@@ -12,8 +22,9 @@ String downloadDestinationLabel({
   required bool keepPrivate,
   required String? locationLabel,
   required String publicFallback,
-}) =>
-    keepPrivate ? 'Private (app storage)' : (locationLabel ?? publicFallback);
+}) => keepPrivate
+    ? 'Private (app storage)'
+    : (locationLabel ?? formatAppDownloadLabel(publicFallback));
 
 /// Persists the user's chosen download folder (a SAF tree URI) for MP4
 /// downloads. Null = the default Downloads/Zangetsu location.

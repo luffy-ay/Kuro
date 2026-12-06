@@ -47,6 +47,7 @@ class ProviderRegistryEntry {
     this.originRepoUrl = '',
     this.displayName = '',
     this.logoUrl = '',
+    this.sourceType = '',
   });
 
   /// The sourceId — used to key the runtime slot (`__providers[name]`).
@@ -75,6 +76,10 @@ class ProviderRegistryEntry {
   /// Aniyomi, Mihon and CloudStream all did. Empty keeps the letter tile.
   final String logoUrl;
 
+  /// Optional fallback content type (`'anime'`, `'movie'`, `'manga'`, `'novel'`)
+  /// for bundled providers that have no cached repo manifest entry.
+  final String sourceType;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'url': url,
@@ -83,6 +88,7 @@ class ProviderRegistryEntry {
     if (originRepoUrl.isNotEmpty) 'originRepoUrl': originRepoUrl,
     if (displayName.isNotEmpty) 'displayName': displayName,
     if (logoUrl.isNotEmpty) 'logoUrl': logoUrl,
+    if (sourceType.isNotEmpty) 'sourceType': sourceType,
   };
 
   factory ProviderRegistryEntry.fromJson(Map<String, dynamic> j) =>
@@ -94,6 +100,7 @@ class ProviderRegistryEntry {
         originRepoUrl: (j['originRepoUrl'] as String?) ?? '',
         displayName: (j['displayName'] as String?) ?? '',
         logoUrl: (j['logoUrl'] as String?) ?? '',
+        sourceType: (j['sourceType'] as String?) ?? '',
       );
 
   ProviderRegistryEntry copyWith({
@@ -103,6 +110,7 @@ class ProviderRegistryEntry {
     String? originRepoUrl,
     String? displayName,
     String? logoUrl,
+    String? sourceType,
   }) => ProviderRegistryEntry(
     name: name,
     url: url ?? this.url,
@@ -111,6 +119,7 @@ class ProviderRegistryEntry {
     originRepoUrl: originRepoUrl ?? this.originRepoUrl,
     displayName: displayName ?? this.displayName,
     logoUrl: logoUrl ?? this.logoUrl,
+    sourceType: sourceType ?? this.sourceType,
   );
 
   bool get isBundled => url.startsWith(kBundledRepoUrl);
@@ -277,11 +286,16 @@ class ProviderRegistry {
   /// no cached manifest declares it. Used to group the source picker.
   String? typeOf(String sourceId) {
     final repos = _repos;
-    if (repos == null) return null;
-    for (final repo in repos.getAllRaw()) {
-      for (final s in repo.sources) {
-        if (s.id == sourceId) return s.type;
+    if (repos != null) {
+      for (final repo in repos.getAllRaw()) {
+        for (final s in repo.sources) {
+          if (s.id == sourceId) return s.type;
+        }
       }
+    }
+    final entry = entryFor(sourceId);
+    if (entry != null && entry.sourceType.isNotEmpty) {
+      return entry.sourceType;
     }
     return null;
   }
@@ -343,6 +357,8 @@ class ProviderRegistry {
     required String name,
     required String jsSource,
     String displayName = 'Bundled',
+    String version = '1.0.0',
+    String sourceType = '',
   }) async {
     _bundledJs[name] = jsSource;
     final key = providerKey(kBundledRepoUrl, name);
@@ -356,9 +372,11 @@ class ProviderRegistry {
     final entry = ProviderRegistryEntry(
       name: name,
       url: '$kBundledRepoUrl$name',
+      version: version,
       enabled: enabled,
       originRepoUrl: kBundledRepoUrl,
       displayName: displayName,
+      sourceType: sourceType,
     );
     await _box.put(key, entry.toJson());
     if (enabled) {
@@ -423,16 +441,15 @@ class ProviderRegistry {
     return entry;
   }
 
-  /// Migration: drop every legacy `bundled://` entry. The app no longer ships
-  /// built-in providers (all sources come from repos), so any bundled entries
-  /// left over from older installs would fail to load (their JS isn't seeded).
-  /// Safe to call every launch — a no-op once nothing bundled remains.
-  Future<void> purgeBundled() async {
+  /// Drops stale `bundled://` entries left on disk (excluding any [keepIds]
+  /// still shipped in app assets). Safe to call every launch.
+  Future<void> purgeBundled({Set<String> keepIds = const {}}) async {
     final keys = _box.keys
         .map((k) => k.toString())
         .where(
           (k) =>
-              repoUrlOf(k) == kBundledRepoUrl || !k.contains(kProviderKeySep),
+              (repoUrlOf(k) == kBundledRepoUrl || !k.contains(kProviderKeySep)) &&
+              !keepIds.contains(sourceIdOf(k)),
         )
         .toList();
     for (final k in keys) {
@@ -441,6 +458,18 @@ class ProviderRegistry {
       _bundledJs.remove(sourceId);
       await _box.delete(k);
     }
+  }
+
+  /// Removes a temporary `bundled://` entry for [sourceId] (e.g. once a repo
+  /// copy of the same provider has been installed) without tearing down the
+  /// active runtime slot.
+  Future<void> removeBundled(String sourceId) async {
+    final key = providerKey(kBundledRepoUrl, sourceId);
+    _bundledJs.remove(sourceId);
+    if (_box.containsKey(key)) {
+      await _box.delete(key);
+    }
+    await _profiles?.dropKey(ProfileSources.nsJs, key);
   }
 
   /// Removes the entry at composite [key] and drops it from the runtime

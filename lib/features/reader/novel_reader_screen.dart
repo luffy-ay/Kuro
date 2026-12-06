@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 
 import '../../core/di/injector.dart';
+import '../../core/platform/desktop_window.dart';
 import '../../core/models/episode.dart';
 import '../../core/reading/chapter_nav.dart';
 import '../../core/models/page_content.dart';
@@ -152,6 +154,9 @@ class _NovelReaderScreenState extends State<NovelReaderScreen>
 
   @override
   void dispose() {
+    if (_desktopFullscreen) {
+      unawaited(DesktopWindow.setFullscreen(false));
+    }
     final cubit = _tts;
     unawaited(_ttsSubscription?.cancel());
     if (cubit != null) {
@@ -592,12 +597,104 @@ class _NovelReaderScreenState extends State<NovelReaderScreen>
 
   void _toggleChrome() => _chromeVisible.value = !_chromeVisible.value;
 
+  bool _desktopFullscreen = false;
+
+  Future<void> _toggleDesktopFullscreen() async {
+    final next = !(await DesktopWindow.isFullscreen());
+    await DesktopWindow.setFullscreen(next);
+    if (mounted) _desktopFullscreen = next;
+  }
+
+  Future<void> _handleDesktopEscape() async {
+    if (await DesktopWindow.isFullscreen()) {
+      await DesktopWindow.setFullscreen(false);
+      if (mounted) _desktopFullscreen = false;
+      return;
+    }
+    if (!mounted) return;
+    if (_chromeVisible.value) {
+      _chromeVisible.value = false;
+      return;
+    }
+    await Navigator.of(context).maybePop();
+  }
+
+  KeyEventResult _handleDesktopKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final isRepeat = event is KeyRepeatEvent;
+    final key = event.logicalKey;
+    final paged = sl<ReaderPrefs>().novelPaginated;
+
+    if (key == LogicalKeyboardKey.keyM && !isRepeat) {
+      _toggleChrome();
+      return KeyEventResult.handled;
+    }
+    if ((key == LogicalKeyboardKey.keyF || key == LogicalKeyboardKey.f11) &&
+        !isRepeat) {
+      unawaited(_toggleDesktopFullscreen());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape && !isRepeat) {
+      unawaited(_handleDesktopEscape());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft && !isRepeat) {
+      _runReaderAction(ReaderAction.prevChapter);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight && !isRepeat) {
+      _runReaderAction(ReaderAction.nextChapter);
+      return KeyEventResult.handled;
+    }
+    if (paged) {
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.pageUp) {
+        _runReaderAction(ReaderAction.prevPage);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowRight ||
+          key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.pageDown ||
+          key == LogicalKeyboardKey.space) {
+        _runReaderAction(ReaderAction.nextPage);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
+      _runReaderAction(ReaderAction.scrollUp);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.space) {
+      _runReaderAction(ReaderAction.scrollDown);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft && !isRepeat) {
+      _runReaderAction(ReaderAction.prevChapter);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight && !isRepeat) {
+      _runReaderAction(ReaderAction.nextChapter);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = sl<ReaderPrefs>();
     final theme = _readerTheme(prefs.theme);
     final listening = _listening || (_startingTts && !_cancelledTtsStart);
-    return PopScope(
+    final routeWidget = PopScope(
       canPop: !listening,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && listening) _leaveListening();
@@ -665,6 +762,12 @@ class _NovelReaderScreenState extends State<NovelReaderScreen>
           ],
         ),
       ),
+    );
+    if (!DesktopWindow.isDesktop) return routeWidget;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _handleDesktopKeyEvent,
+      child: routeWidget,
     );
   }
 

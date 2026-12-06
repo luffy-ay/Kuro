@@ -156,7 +156,10 @@ SourceBuckets categorizedSources() {
       if (nsfwEnabled) nsfw.add(row(e));
       continue; // NSFW sources live only in their own group
     }
-    if (typeMap[e.name] == 'anime') {
+    final effectiveType =
+        typeMap[e.name] ??
+        (e.sourceType.isNotEmpty ? e.sourceType : null);
+    if (effectiveType == 'anime') {
       anime.add(row(e));
     } else {
       movies.add(row(e)); // movie / series / unknown
@@ -167,7 +170,10 @@ SourceBuckets categorizedSources() {
     // reading-mode picker can actually find it. Same resolution sourceTypeOf
     // does (the app's one ProviderType resolver), just against the map
     // already built above instead of re-deriving the type per row.
-    switch (_typeOfFromMap(e.name, typeMap)) {
+    switch (effectiveType == null
+        ? _typeOfFromMap(e.name, typeMap)
+        : (ProviderType.values.asNameMap()[effectiveType] ??
+              ProviderType.anime)) {
       case ProviderType.manga:
         manga.add(row(e));
       case ProviderType.novel:

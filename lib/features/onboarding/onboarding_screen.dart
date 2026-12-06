@@ -3,8 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/brand/kuro_mark.dart';
 import '../../core/ui/splash_style.dart';
-import 'bankai_splash.dart';
+import 'aperture_splash.dart';
 import 'package:hive/hive.dart';
 
 import '../../core/app_mode.dart';
@@ -69,7 +70,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   /// Read once, at the start of the animation — the picker writes the box, and
   /// re-reading mid-build would let a change take effect halfway through a run.
-  late final bool _bankai = SplashStyle.selectedId == 'bankai';
+  late final String _styleId = SplashStyle.selectedId;
 
   @override
   Widget build(BuildContext context) {
@@ -78,14 +79,36 @@ class _SplashScreenState extends State<SplashScreen>
       body: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {
-          // The mark being cut in, driven by the same controller — one ticker
-          // either way, so picking it costs nothing the wordmark did not.
-          if (_bankai) {
+          if (_styleId == 'aperture') {
             return Center(
               child: LayoutBuilder(
-                builder: (context, box) => BankaiSplash(
+                builder: (context, box) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ApertureSplash(
+                      progress: _c.value,
+                      size: math.min(box.maxWidth * 0.56, 260),
+                    ),
+                    const SizedBox(height: 18),
+                    Opacity(
+                      opacity: ((_c.value - 0.35) / 0.45).clamp(0.0, 1.0),
+                      child: const KuroWordmark(
+                        markSize: 0,
+                        fontSize: 22,
+                        showArcs: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          if (_styleId == 'minimal') {
+            return Center(
+              child: LayoutBuilder(
+                builder: (context, box) => PulseSplash(
                   progress: _c.value,
-                  size: math.min(box.maxWidth * 0.62, 320),
+                  size: math.min(box.maxWidth * 0.48, 220),
                 ),
               ),
             );

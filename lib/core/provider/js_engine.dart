@@ -44,7 +44,8 @@ abstract class JsEngine {
   /// explicitly picked may take. Where this is false the old, tight budget has
   /// to stand — the wait would be a frozen screen.
   static bool get runsOffUiIsolate =>
-      debugRunsOffUiIsolateOverride ?? Platform.isAndroid;
+      debugRunsOffUiIsolateOverride ??
+      (Platform.isAndroid || Platform.isWindows);
 
   /// Lets a test pretend either way — the host `flutter test` runs on is not
   /// Android, so without this the isolate-only behaviour is unreachable.

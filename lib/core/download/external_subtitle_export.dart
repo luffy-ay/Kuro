@@ -30,8 +30,12 @@ ExternalSubtitleDestination externalSubtitleDestination({
   if (location != null &&
       location.isNotEmpty &&
       !location.startsWith('content://')) {
-    final root = location.endsWith('/') ? location : '$location/';
-    if (videoPath.startsWith(root)) {
+    final normalizedVideo = _normalizeLocalPath(videoPath);
+    final normalizedLoc = _normalizeLocalPath(location);
+    final root = normalizedLoc.endsWith('/')
+        ? normalizedLoc
+        : '$normalizedLoc/';
+    if (normalizedVideo.startsWith(root)) {
       return ExternalSubtitleDestination.besideVideo;
     }
   }
@@ -54,10 +58,20 @@ bool shouldExportSubtitleSidecars({
   required String videoPath,
   required String privateStorageRoot,
 }) {
-  final root = privateStorageRoot.endsWith('/')
-      ? privateStorageRoot
-      : '$privateStorageRoot/';
-  return videoPath != privateStorageRoot && !videoPath.startsWith(root);
+  final normalizedVideo = _normalizeLocalPath(videoPath);
+  final normalizedRoot = _normalizeLocalPath(privateStorageRoot);
+  final root = normalizedRoot.endsWith('/')
+      ? normalizedRoot
+      : '$normalizedRoot/';
+  return normalizedVideo != normalizedRoot && !normalizedVideo.startsWith(root);
+}
+
+String _normalizeLocalPath(String path) {
+  final normalized = path.replaceAll('\\', '/');
+  if (normalized.length >= 2 && normalized[1] == ':') {
+    return normalized[0].toLowerCase() + normalized.substring(1);
+  }
+  return normalized;
 }
 
 /// Names an exported sidecar so local players can associate it with [videoPath].

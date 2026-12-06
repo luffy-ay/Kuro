@@ -28,3 +28,50 @@ Future<Directory> writableAppSubdir(String name) async {
   if (!dir.existsSync()) dir.createSync(recursive: true);
   return dir;
 }
+
+/// True on desktop platforms where `background_downloader` / Android SAF do not apply.
+bool get isDesktopPlatform => !(Platform.isAndroid || Platform.isIOS);
+
+/// Resolves the root folder for desktop exports/downloads (`keepPrivate` -> Documents,
+/// custom picked directory -> that directory, otherwise OS Downloads with Documents fallback).
+Future<Directory> desktopDownloadsRoot({
+  String? customLocation,
+  bool keepPrivate = false,
+}) async {
+  if (!keepPrivate &&
+      customLocation != null &&
+      customLocation.isNotEmpty &&
+      !customLocation.startsWith('content://')) {
+    return Directory(customLocation);
+  }
+  if (keepPrivate) {
+    return getApplicationDocumentsDirectory();
+  }
+  return (await getDownloadsDirectory()) ??
+      await getApplicationDocumentsDirectory();
+}
+
+/// Moves [file] into [dir], falling back to copy+delete across volumes/drives.
+Future<String> moveFileToDirectory(File file, Directory dir) async {
+  await dir.create(recursive: true);
+  final parts = file.path.split(RegExp(r'[/\\]'));
+  final name = parts.lastWhere(
+    (s) => s.isNotEmpty,
+    orElse: () => file.uri.pathSegments.lastWhere(
+      (s) => s.isNotEmpty,
+      orElse: () => 'file',
+    ),
+  );
+  final destPath = '${dir.path}${Platform.pathSeparator}$name';
+  final destFile = File(destPath);
+  if (await destFile.exists()) {
+    await destFile.delete();
+  }
+  try {
+    return (await file.rename(destPath)).path;
+  } on FileSystemException {
+    await file.copy(destPath);
+    await file.delete();
+    return destPath;
+  }
+}

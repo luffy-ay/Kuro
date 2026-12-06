@@ -35,6 +35,7 @@ body:
     attributes:
       label: Device type
       options:
+        - Windows PC (x64)
         - Phone / tablet
         - Android TV / TV box / stick
         - iOS (TestFlight)
@@ -44,22 +45,21 @@ body:
   - type: input
     id: device
     attributes:
-      label: Device and Android version
-      description: Model and OS version. TV boxes especially — many are 32-bit.
-      placeholder: "Pixel 7, Android 14  /  Nvidia Shield, Android TV 11"
+      label: OS version & hardware
+      description: Windows version or device model (e.g. Windows 11 24H2 / Pixel 7).
+      placeholder: "Windows 11 24H2, x64"
     validations:
       required: true
 
   - type: input
     id: apk
     attributes:
-      label: Which APK did you install?
+      label: Build / package type
       description: >
-        arm64-v8a, armeabi-v7a, universal, or TV. If you're not sure, say so —
-        installing the wrong architecture is a common cause of crashes.
-      placeholder: "arm64-v8a"
+        Source build (`flutter build windows --release`), ZIP release, or mobile APK variant.
+      placeholder: "Windows x64 Release"
     validations:
-      required: true
+      required: false
 
   - type: dropdown
     id: area

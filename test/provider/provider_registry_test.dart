@@ -135,4 +135,40 @@ void main() {
     expect(loaded.length, 2);
     expect(manager.loaded, containsAll(['allanime', 'netmirror_nf']));
   });
+
+  test('purgeBundled keeps allowed keepIds and drops stale bundled entries',
+      () async {
+    await registry.installFromBundled(
+      name: 'allanime',
+      jsSource: '// a',
+      sourceType: 'anime',
+    );
+    await registry.installFromBundled(name: 'netmirror_nf', jsSource: '// nm');
+
+    await registry.purgeBundled(keepIds: const {'allanime'});
+
+    final remaining = registry.getAllInstalled();
+    expect(remaining.map((e) => e.name), ['allanime']);
+    expect(registry.typeOf('allanime'), 'anime');
+    expect(manager.loaded, contains('allanime'));
+    expect(manager.loaded, isNot(contains('netmirror_nf')));
+  });
+
+  test('removeBundled drops registry record without unloading runtime provider',
+      () async {
+    await registry.installFromBundled(name: 'allanime', jsSource: '// a');
+    await registry.install(
+      sourceId: 'allanime',
+      fileUrl: 'https://repo.example/allanime.js',
+      repoUrl: 'https://repo.example/index.json',
+      displayName: 'AllAnime',
+    );
+
+    await registry.removeBundled('allanime');
+
+    final remaining = registry.getAllInstalled();
+    expect(remaining.length, 1);
+    expect(remaining.single.isBundled, isFalse);
+    expect(manager.loaded, contains('allanime'));
+  });
 }

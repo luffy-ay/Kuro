@@ -31,6 +31,7 @@ class SettingsBackup {
     // added as the features landed, so a restore silently lost them.
     'reader_prefs', // manga/novel reader defaults + tap zones
     'theme_prefs', // accent colour, Material You
+    'ui_style_prefs', // desktop nav layout, corner preset, surface, density
     'nav_prefs', // which tabs the bottom bar shows, and their order
     'search_view_prefs', // search layout (grid vs rows)
     'ui_prefs', // list sort / reveal animation

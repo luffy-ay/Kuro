@@ -1,7 +1,7 @@
 /// Single source of truth for the product name. Final rename = one
 /// find/replace on the token `WATCH_APP` across the repo, plus a bundle-id
 /// rename (`flutter pub run rename` or manual android/ios edits).
-const String kAppName = 'Zangetsu';
+const String kAppName = 'Kuro';
 
 /// Running app version shown in Settings/About. Populated from the real build
 /// (PackageInfo) at boot so it never goes stale; this literal is just the
@@ -21,6 +21,73 @@ const String kAppId = 'watch_app';
 
 /// Manifest schema version this app speaks. Repos below this are rejected.
 const int kManifestSchemaVersion = 2;
+
+/// Default Zangetsu JS provider repository auto-seeded on first launch so the
+/// app works out of the box without requiring users to manually paste a repo
+/// URL. Override at build time with `--dart-define=KURO_DEFAULT_REPO_URL=...`
+/// (empty disables auto-seeding).
+const String kDefaultZangetsuRepoUrl = String.fromEnvironment(
+  'KURO_DEFAULT_REPO_URL',
+  defaultValue:
+      'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json',
+);
+
+/// Whether Kuro automatically seeds and installs default sources on first
+/// launch when no repos have been configured yet. Override with
+/// `--dart-define=KURO_AUTO_SEED_SOURCES=false` if a stripped client is desired.
+const bool kAutoSeedDefaultSources = bool.fromEnvironment(
+  'KURO_AUTO_SEED_SOURCES',
+  defaultValue: true,
+);
+
+/// Curated Zangetsu JS provider IDs silently auto-installed on first launch
+/// from [kDefaultZangetsuRepoUrl]. Users can opt in to installing the full
+/// default-repo catalog from Source Settings.
+const Set<String> kDefaultZangetsuSourceIds = {
+  'anikoto',
+  'hianime',
+  'fourkhdhub',
+  'uhdmovies',
+  'vegamovies',
+};
+
+/// Default Mangayomi JSON extension repository URLs (Manga, Anime, Novel)
+/// seeded on first launch.
+const List<String> kDefaultMangayomiRepoUrls = [
+  'https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/index.json',
+  'https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/anime_index.json',
+  'https://raw.githubusercontent.com/Mallyd11/mangayomi-anime-extensions/main/novel_index.json',
+];
+
+/// Curated Mangayomi source IDs silently auto-installed on first launch:
+/// Weeb Central (693275080), Mangapill (960321322), Miruro (617345892),
+/// AniWave (-367725331), Novelbuddy (2507947282), and NovelFire (1881171594).
+const Set<int> kDefaultMangayomiSourceIds = {
+  693275080,
+  960321322,
+  617345892,
+  -367725331,
+  2507947282,
+  1881171594,
+};
+
+/// Default LNReader JS/JSON plugin index seeded on first launch.
+const String kDefaultLnReaderRepoUrl =
+    'https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json';
+
+/// Curated LNReader plugin IDs silently auto-installed on first launch
+/// (2 general aggregators + 2 original/web-novel platforms).
+const Set<String> kDefaultLnReaderPluginIds = {
+  'novelbin',
+  'novelfire',
+  'royalroad',
+  'scribblehub',
+};
+
+/// Default Stremio stream addon manifest URLs silently installed on first boot.
+const List<String> kDefaultStremioAddonUrls = [
+  'https://torrentio.strem.fun/manifest.json',
+];
 
 /// Community Discord invite. Lived in two places (the launch community sheet
 /// and Settings → About) and drifted — the sheet's copy went stale and expired.
@@ -49,6 +116,15 @@ const String kProfilePickerArtworkManifestUrl =
 /// Edit + push that file to broadcast a message to every user.
 const String kAnnouncementsUrl =
     'https://raw.githubusercontent.com/Spyou/Zangetsu/main/announcements.json';
+
+/// GitHub `owner/repo` queried by `UpdateService` for Windows Kuro releases.
+/// Override at build time with `--dart-define=KURO_UPDATE_REPO=owner/repo`
+/// (CI injects `github.repository` automatically) or replace the default
+/// before distributing local builds.
+const String kWindowsUpdateRepo = String.fromEnvironment(
+  'KURO_UPDATE_REPO',
+  defaultValue: 'OWNER/Kuro',
+);
 
 /// TMDB API key for movie/TV trailer lookups (TrailerService). Anime trailers
 /// use AniList and need no key. Supply via `--dart-define=TMDB_API_KEY=...`,
