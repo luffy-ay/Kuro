@@ -31,17 +31,17 @@ class ThemeController {
   /// Bumped whenever the accent changes, so listeners (root app, shell) rebuild.
   static final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
-  /// Selectable accents. First entry is Kuro's default vermilion.
+  /// Selectable accents. First entry is the default Obsidian Ember.
   static const List<(String, Color)> accentPresets = [
-    ('Vermilion', AppColors.defaultAccent),
+    ('Ember', AppColors.defaultAccent),
     ('Coral', Color(0xFFFF4D57)),
-    ('Blue', Color(0xFF4D8DFF)),
-    ('Violet', Color(0xFF9B6DFF)),
-    ('Emerald', Color(0xFF32D583)),
-    ('Amber', Color(0xFFFFB020)),
-    ('Rose', Color(0xFFFF5FA2)),
-    ('Cyan', Color(0xFF3DD6D0)),
+    ('Gold', Color(0xFFF59E0B)),
     ('Crimson', Color(0xFFF04438)),
+    ('Cobalt', Color(0xFF4D8DFF)),
+    ('Violet', Color(0xFF9B6DFF)),
+    ('Jade', Color(0xFF32D583)),
+    ('Cyan', Color(0xFF3DD6D0)),
+    ('Rose', Color(0xFFFF5FA2)),
   ];
 
   static Box get _box => Hive.box(boxName);

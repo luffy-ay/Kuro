@@ -17,6 +17,7 @@ import '../aniyomi/aniyomi_image_provider.dart';
 import '../mihon/mihon_image_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../theme/ui_style_prefs.dart';
 
 const _posterTextScrim = LinearGradient(
   begin: Alignment.bottomCenter,
@@ -282,6 +283,7 @@ class _PosterCardState extends State<PosterCard> {
     super.initState();
     PlaybackPrefs.posterRevision.addListener(_refresh);
     CustomPosterPrefs.revision.addListener(_refresh);
+    UiStylePrefs.revision.addListener(_refresh);
   }
 
   void _refresh() {
@@ -293,6 +295,7 @@ class _PosterCardState extends State<PosterCard> {
   void dispose() {
     PlaybackPrefs.posterRevision.removeListener(_refresh);
     CustomPosterPrefs.revision.removeListener(_refresh);
+    UiStylePrefs.revision.removeListener(_refresh);
     super.dispose();
   }
 
@@ -451,6 +454,8 @@ class _PosterCardState extends State<PosterCard> {
       );
     }
 
+    final posterRadius = UiStylePrefs.radius(12);
+    final borderSide = UiStylePrefs.cardBorderSide();
     return RepaintBoundary(
       child: GestureDetector(
         onTap: widget.onTap,
@@ -467,7 +472,7 @@ class _PosterCardState extends State<PosterCard> {
             children: [
               Expanded(
                 child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(posterRadius),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -613,6 +618,21 @@ class _PosterCardState extends State<PosterCard> {
                                 if (showAdult) const _PosterTag('18+'),
                               ],
                             ],
+                          ),
+                        ),
+                      if (borderSide != null)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    posterRadius,
+                                  ),
+                                  side: borderSide,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                     ],

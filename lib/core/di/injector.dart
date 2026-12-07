@@ -52,6 +52,7 @@ import '../profiles/synced_profile_lock_store.dart';
 import '../profiles/profile_avatar_uploader.dart';
 import '../search/title_suggestion_service.dart';
 import '../ui/animation_prefs.dart';
+import '../theme/ui_style_prefs.dart';
 import '../ui/detail_prefs.dart';
 import '../playback/parental_guide_service.dart';
 import '../playback/skip_service.dart';
@@ -488,8 +489,9 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
   sl.registerSingleton<ReaderPrefs>(ReaderPrefs());
   await ReaderOverrideStore.init();
   sl.registerSingleton<ReaderOverrideStore>(ReaderOverrideStore());
-  // Apply the saved accent colour before the first frame (default = coral).
+  // Apply the saved accent colour before the first frame (default = ember).
   await ThemeController.init();
+  await UiStylePrefs.init();
   // Before the first frame: applying it later would paint one font and swap.
   await AppFontPrefs.init();
   await LocaleController.init();

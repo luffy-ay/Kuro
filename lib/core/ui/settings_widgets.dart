@@ -4,6 +4,7 @@ import '../app_mode.dart';
 import '../di/injector.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import '../theme/ui_style_prefs.dart';
 import '../tv/tv_back_button.dart';
 import '../tv/tv_list_focusable.dart';
 import 'settings_search_target.dart';
@@ -174,7 +175,10 @@ class SettingsTile extends StatelessWidget {
     }
 
     final body = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: UiStylePrefs.spacing(12),
+      ),
       child: Row(
         children: [
           leading,
@@ -272,9 +276,10 @@ class SettingsCard extends StatelessWidget {
               ? const EdgeInsets.fromLTRB(28, 0, 20, 0)
               : const EdgeInsets.fromLTRB(16, 0, 16, 0)),
       child: Material(
-        color: AppColors.settingsCard,
+        color: UiStylePrefs.cardFill(AppColors.settingsCard),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: BorderRadius.circular(UiStylePrefs.radius(radius)),
+          side: UiStylePrefs.cardBorderSide() ?? BorderSide.none,
         ),
         // Paint row ink on this surface and leave TV focus outlines unclipped.
         clipBehavior: isTv ? Clip.none : Clip.antiAlias,

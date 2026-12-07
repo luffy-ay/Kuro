@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'kuro_mark.dart';
 
 class KuroWordmark extends StatelessWidget {
   const KuroWordmark({super.key, required this.onPressed});
@@ -26,37 +27,7 @@ class KuroWordmark extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ExcludeSemantics(
-                  child: SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.nights_stay_rounded,
-                          size: 27,
-                          color: AppColors.glassHighlight,
-                        ),
-                        Positioned(
-                          top: 3,
-                          right: 9,
-                          child: Transform.rotate(
-                            angle: 0.62,
-                            child: Container(
-                              width: 2,
-                              height: 22,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(2),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                const ExcludeSemantics(child: KuroMarkView(size: 28)),
                 const SizedBox(width: 8),
                 Text(
                   'Kuro',

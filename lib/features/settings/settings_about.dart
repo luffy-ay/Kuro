@@ -180,7 +180,7 @@ class _ProfileCard extends StatelessWidget {
         Text(kAppName, style: AppText.largeTitle.copyWith(fontSize: 25)),
         const SizedBox(height: 3),
         Text(
-          'v$kAppVersion',
+          'v$kAppVersion · Powered by Zangetsu (GPL-3.0)',
           style: AppText.caption.copyWith(color: AppColors.textTertiary),
         ),
         const SizedBox(height: 20),

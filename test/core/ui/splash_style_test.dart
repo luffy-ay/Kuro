@@ -18,9 +18,9 @@ void main() {
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
-  test('an untouched install gets Bankai', () {
-    expect(SplashStyle.selectedId, 'bankai');
-    expect(SplashStyle.defaultId, 'bankai');
+  test('an untouched install gets Aperture', () {
+    expect(SplashStyle.selectedId, 'aperture');
+    expect(SplashStyle.defaultId, 'aperture');
   });
 
   test('an existing saved Wordmark selection survives reopening', () async {
@@ -31,24 +31,24 @@ void main() {
   });
 
   test('a choice is remembered', () async {
-    await SplashStyle.select('bankai');
-    expect(SplashStyle.selectedId, 'bankai');
+    await SplashStyle.select('minimal');
+    expect(SplashStyle.selectedId, 'minimal');
   });
 
   test('an id this build no longer ships falls back to the default', () async {
     Hive.box(SplashStyle.boxName).put('splashStyleId', 'some-old-style');
-    expect(SplashStyle.selectedId, 'bankai');
+    expect(SplashStyle.selectedId, 'aperture');
   });
 
   test('a non-string value falls back rather than throwing', () {
     Hive.box(SplashStyle.boxName).put('splashStyleId', 42);
-    expect(SplashStyle.selectedId, 'bankai');
+    expect(SplashStyle.selectedId, 'aperture');
   });
 
   test('an unknown id is refused, not stored', () async {
-    await SplashStyle.select('bankai');
+    await SplashStyle.select('minimal');
     await SplashStyle.select('nonsense');
-    expect(SplashStyle.selectedId, 'bankai');
+    expect(SplashStyle.selectedId, 'minimal');
   });
 
   test('the default option exists and leads the list', () {
@@ -61,10 +61,6 @@ void main() {
   });
 
   group('read before the box is open', () {
-    // The splash is on screen WHILE initDependencies() is still opening boxes,
-    // so this is genuinely read against a closed box. Hive.box() throws there,
-    // and a throw inside the splash's build is a blank screen on every single
-    // cold start — which is exactly what shipped before this guard existed.
     test('falls back to the default instead of throwing', () async {
       await Hive.close();
       expect(() => SplashStyle.selectedId, returnsNormally);
@@ -73,7 +69,7 @@ void main() {
 
     test('a write against a closed box is a no-op, not a crash', () async {
       await Hive.close();
-      await expectLater(SplashStyle.select('bankai'), completes);
+      await expectLater(SplashStyle.select('aperture'), completes);
     });
   });
 }

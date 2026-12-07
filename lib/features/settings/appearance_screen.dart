@@ -9,6 +9,7 @@ import '../../core/theme/app_text.dart';
 import '../../core/ui/app_toast.dart';
 import '../../core/theme/app_font_prefs.dart';
 import '../../core/theme/theme_controller.dart';
+import '../../core/theme/ui_style_prefs.dart';
 import '../../core/di/injector.dart';
 import '../../core/profiles/viewer_profile.dart';
 import '../../l10n/l10n.dart';
@@ -384,6 +385,165 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _pickHexAccent() async {
+    if (_blockedByMaterialYou()) return;
+    final ctrl = TextEditingController(
+      text: AppColors.accent
+          .toARGB32()
+          .toRadixString(16)
+          .padLeft(8, '0')
+          .substring(2)
+          .toUpperCase(),
+    );
+    Color? parsed;
+    String? err;
+    final picked = await showDialog<Color>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          title: Text('Hex accent colour', style: AppText.headline),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  prefixText: '#',
+                  hintText: 'FF6B35',
+                  errorText: err,
+                ),
+                onChanged: (raw) {
+                  final hex = raw.trim().replaceFirst('#', '');
+                  if (hex.length == 6 && int.tryParse(hex, radix: 16) != null) {
+                    setDialogState(() {
+                      parsed = Color(int.parse('FF$hex', radix: 16));
+                      err = null;
+                    });
+                  } else {
+                    setDialogState(() {
+                      parsed = null;
+                      err = hex.isEmpty ? null : 'Enter 6 hex characters';
+                    });
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(context.l10n.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
+              onPressed: () {
+                final hex = ctrl.text.trim().replaceFirst('#', '');
+                final value = int.tryParse(hex, radix: 16);
+                if (hex.length == 6 && value != null) {
+                  Navigator.pop(ctx, Color(0xFF000000 | value));
+                } else {
+                  setDialogState(() => err = 'Enter 6 hex characters');
+                }
+              },
+              child: Text(context.l10n.apply),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (picked == null && parsed == null) return;
+    final finalColor = picked ?? parsed;
+    if (finalColor == null) return;
+    await _updateProfileTheme(accentColor: finalColor.toARGB32());
+  }
+
+  Future<void> _pickCornerPreset() async {
+    final picked = await _pickUiOption<CornerPreset>(
+      title: 'Corner roundness',
+      current: UiStylePrefs.cornerPreset,
+      options: [
+        for (final c in CornerPreset.values)
+          (c, c.label, '${(16 * c.scale).round()}px card radius'),
+      ],
+    );
+    if (picked == null) return;
+    await UiStylePrefs.setCornerPreset(picked);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickSurfaceStyle() async {
+    final picked = await _pickUiOption<SurfaceStyle>(
+      title: 'Surface style',
+      current: UiStylePrefs.surfaceStyle,
+      options: const [
+        (SurfaceStyle.glass, 'Obsidian glass', 'Translucent cards with crisp hairlines'),
+        (SurfaceStyle.solid, 'Solid slate', 'Matte charcoal surfaces without borders'),
+        (SurfaceStyle.outlined, 'Outlined', 'Higher-contrast framed surfaces'),
+      ],
+    );
+    if (picked == null) return;
+    await UiStylePrefs.setSurfaceStyle(picked);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickDensity() async {
+    final picked = await _pickUiOption<UiDensity>(
+      title: 'Interface density',
+      current: UiStylePrefs.density,
+      options: const [
+        (UiDensity.comfortable, 'Comfortable', 'Standard spacing and row height'),
+        (UiDensity.compact, 'Compact', 'Tighter padding for dense views'),
+      ],
+    );
+    if (picked == null) return;
+    await UiStylePrefs.setDensity(picked);
+    if (mounted) setState(() {});
+  }
+
+  Future<T?> _pickUiOption<T>({
+    required String title,
+    required T current,
+    required List<(T, String, String)> options,
+  }) => showModalBottomSheet<T>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(UiStylePrefs.radius(20)),
+      ),
+    ),
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: AppText.headline),
+            ),
+          ),
+          const Divider(color: AppColors.hairline, height: 1),
+          for (final (value, label, subtitle) in options)
+            ListTile(
+              title: Text(label, style: AppText.body.copyWith(color: AppColors.textPrimary)),
+              subtitle: Text(subtitle, style: AppText.caption),
+              trailing: value == current
+                  ? Icon(Icons.check_rounded, color: AppColors.accent)
+                  : null,
+              onTap: () => Navigator.pop(ctx, value),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+
   Future<void> _updateProfileTheme({
     int? accentColor,
     bool? materialYou,
@@ -511,6 +671,50 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 value: ThemeController.titleLogo,
                 onChanged: ThemeController.setTitleLogo,
                 subtitleMaxLines: null,
+              ),
+              SettingsTile(
+                icon: Icons.tag_rounded,
+                title: 'Custom hex accent',
+                subtitle:
+                    '#${AppColors.accent.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}',
+                onTap: _pickHexAccent,
+              ),
+            ],
+          ),
+
+          // ── Surface & shape ───────────────────────────────────────────────
+          SettingsSectionLabel('Surface & shape'),
+          SettingsCard(
+            children: [
+              SettingsTile(
+                icon: Icons.rounded_corner_rounded,
+                title: 'Corner roundness',
+                subtitle: 'Cards, dialogs, and poster frames',
+                trailing: Text(
+                  UiStylePrefs.cornerPreset.label,
+                  style: AppText.caption,
+                ),
+                onTap: _pickCornerPreset,
+              ),
+              SettingsTile(
+                icon: Icons.layers_outlined,
+                title: 'Surface style',
+                subtitle: 'Card transparency and border contrast',
+                trailing: Text(
+                  UiStylePrefs.surfaceStyle.label,
+                  style: AppText.caption,
+                ),
+                onTap: _pickSurfaceStyle,
+              ),
+              SettingsTile(
+                icon: Icons.view_compact_alt_outlined,
+                title: 'Interface density',
+                subtitle: 'Row padding and panel spacing',
+                trailing: Text(
+                  UiStylePrefs.density.label,
+                  style: AppText.caption,
+                ),
+                onTap: _pickDensity,
               ),
             ],
           ),
